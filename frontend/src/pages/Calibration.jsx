@@ -16,10 +16,13 @@ export default function Calibration() {
   const [submitting, setSubmitting] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
 
+  const [answeredCount, setAnsweredCount] = useState(0);
+
   const fetchAnswered = useCallback(async () => {
     try {
       const list = await api.getAnswers();
       setHistory(list);
+      setAnsweredCount(list.length);
       return list;
     } catch { return []; }
   }, []);
@@ -48,13 +51,27 @@ export default function Calibration() {
     if (!current || !answer.trim() || submitting) return;
     setSubmitting(true);
     try {
-      await api.submitAnswer(current.id, current.question, answer);
-      const list = await fetchAnswered();
+      // Optimistic local state update — drives gating regardless of GET race
+      const newEntry = {
+        question_id: current.id,
+        question: current.question,
+        answer: answer.trim(),
+        category: current.category,
+      };
+      setHistory(prev => [...prev, newEntry]);
+      setAnsweredCount(prev => prev + 1);
+      const optimisticCount = answeredCount + 1;
+
+      const res = await api.submitAnswer(current.id, current.question, answer);
+      // Use server count if returned
+      if (res?.answered_count) setAnsweredCount(res.answered_count);
+
       // Clear current and let fetchNext drive the loading state
       setCurrent(null);
       setAnswer("");
       setSubmitting(false);
-      if (list.length >= MIN_QUESTIONS + 4) {
+
+      if (optimisticCount >= MIN_QUESTIONS + 4) {
         await finalize();
       } else {
         await fetchNext();
@@ -71,6 +88,7 @@ export default function Calibration() {
     setCurrent({ id: last.question_id, category: "previous", question: last.question });
     setAnswer(last.answer);
     setHistory(history.slice(0, -1));
+    setAnsweredCount(c => Math.max(0, c - 1));
   };
 
   const finalize = async () => {
@@ -80,13 +98,13 @@ export default function Calibration() {
     setTimeout(() => navigate("/hold"), 1200);
   };
 
-  const canFinish = history.length >= MIN_QUESTIONS;
+  const canFinish = answeredCount >= MIN_QUESTIONS;
 
   return (
     <Shell phase="CALIBRATION" sessionShort={user?.id?.slice(-6).toUpperCase()}>
       <div className="page-header">
-        <div className="page-stage">
-          PSYCHOLOGICAL INTAKE — {history.length}/{MIN_QUESTIONS}+ ANSWERED
+        <div className="page-stage" data-testid="cal-counter">
+          PSYCHOLOGICAL INTAKE — {answeredCount}/{MIN_QUESTIONS}+ ANSWERED
         </div>
         <h1 className="page-title">CALIBRATION</h1>
         <p className="page-lede">
@@ -150,8 +168,8 @@ export default function Calibration() {
       )}
 
       <div className="page-foot" style={{ marginTop: 14 }}>
-        {history.length < MIN_QUESTIONS
-          ? `${MIN_QUESTIONS - history.length} MORE TO UNLOCK ASSIGNMENT`
+        {answeredCount < MIN_QUESTIONS
+          ? `${MIN_QUESTIONS - answeredCount} MORE TO UNLOCK ASSIGNMENT`
           : "PROFILE READY — FINALIZE WHEN READY"}
       </div>
 
