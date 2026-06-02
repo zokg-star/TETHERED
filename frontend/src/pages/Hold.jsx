@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Shell } from "@/components/Shell";
 import { useSession } from "@/context/SessionContext";
@@ -30,12 +30,8 @@ export default function Hold() {
   const [progress, setProgress] = useState(0);
   const [visibleLines, setVisibleLines] = useState([]);
   const [statusReady, setStatusReady] = useState(false);
-  const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-
     const captureSessionId = sessionId;
     const captureAssignMatch = assignMatch;
     const start = Date.now();
