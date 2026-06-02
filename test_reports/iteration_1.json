@@ -1,0 +1,52 @@
+{
+  "summary": "End-to-end testing of Tether dating app. 17/17 backend pytest tests passed. Frontend flow tested: Mandate → Identity → Calibration → Hold(BROKEN) → Sync → Tethered. Critical bug found on Hold screen — animation/progress never starts, blocks user from advancing.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Hold.jsx",
+        "issue": "Hold screen is STUCK — progress stays at 0%, terminal log only renders the blinking cursor, [CHECK SYSTEM STATUS] never enables, no navigation to /sync. Root cause: useEffect dependency array is [sessionId, assignMatch] but assignMatch is recreated on every SessionProvider render (it's an inline arrow function, not memoized). On the first run, useEffect creates timers; immediately after, SessionProvider re-renders and the effect's cleanup fires (clearInterval x2 + clearTimeout), then the new run hits the `startedRef.current` early-return guard so timers are never recreated. Net result: all timers killed within milliseconds of mount.",
+        "selector": "[data-testid='hold-progress-value'] stays at 0%, [data-testid='hold-check-status-button'] never enables",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Hold → assign-match → Sync",
+        "issue": "Because Hold never completes, the assign-match POST is never triggered from the UI; user cannot reach /sync through normal flow (only via direct URL with pre-assigned match).",
+        "affected_selectors": ["[data-testid='hold-check-status-button']"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_tether_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX Hold.jsx useEffect: remove `assignMatch` (and ideally `sessionId`) from the dependency array, OR wrap `assignMatch` in useCallback inside SessionContext, OR memoize the entire context value. Simplest fix: change `}, [sessionId, assignMatch]);` to `}, []);` and read sessionId/assignMatch via useRef snapshot, since the startedRef guard already enforces single-run semantics. Also memoize SessionContext functions (initialize/update/assignMatch/synchronize/upgradeApex) with useCallback to prevent similar bugs elsewhere.",
+    "Optional: add an eslint-disable comment after the fix, or use a ref-captured callback pattern."
+  ],
+  "critical_code_review_comments": [
+    "SessionContext.jsx exposes inline arrow functions in the provider value — every render produces new references, breaking referential equality and triggering downstream effects. Wrap with useCallback and memoize the context value with useMemo.",
+    "Hold.jsx (and possibly other timer-based screens) rely on `startedRef` to guard against double-run, but don't account for cleanup running on re-renders. The current pattern is fragile.",
+    "Backend server.py uses deprecated @app.on_event('shutdown'); consider lifespan handler (FastAPI 0.110+).",
+    "MOCK_COUNTERPARTS profile_signature is hardcoded per profile (e.g., NODE-CLASS-4 / NODE-CLASS-2 / NODE-CLASS-1) and is NOT correlated with the user's computed profile_signature from calibration — the 'matching' is purely random. Acceptable for mocked MVP but worth noting."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_tether_api.py (created)"
+  ],
+  "success_rate": {
+    "backend": "100% (17/17 pytest passed)",
+    "frontend": "~83% (5 of 6 screens fully functional; Hold blocks normal flow)"
+  },
+  "test_credentials": "N/A — session-based no auth",
+  "seed_data_creation": "Test pytest creates throwaway sessions in tether_sessions / tether_matches MongoDB collections. No cleanup performed (acceptable for ephemeral test sessions; can be removed later via id prefix filtering).",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All backend endpoints verified working (POST/GET/PATCH /session, assign-match, synchronize sets 6h expiration, upgrade-apex, 404s on bad IDs). Frontend Mandate/Identity/Calibration/Sync/Tethered all work correctly when navigated via direct URL with pre-seeded session. The Hold screen is the only blocker. Sync biometric pad accepts mouse down/up correctly: holding 3+s navigates to /tethered; releasing early (>8% progress) shows desync overlay. Tethered shows live decrementing clock, 3 locked fields, apex upgrade reveals decrypted fields and removes locked ones. After Hold fix, re-run full Mandate-to-Tethered E2E to confirm.",
+  "rca of the issue": "Bug: Hold screen stuck at 0% progress.\nRepro: 1) Reach /hold normally (or with a pre-seeded sessionId in localStorage). 2) Wait 13+ seconds. 3) Observe progress remains 0%, terminal empty.\nRCA: In Hold.jsx the timer-setup useEffect has `[sessionId, assignMatch]` deps. `assignMatch` is defined as an inline arrow function inside SessionProvider and is a new reference on every render. SessionProvider re-renders happen because of state updates (sessionId, session, match, loading) and other things. When the effect re-runs, the cleanup function `clearInterval(progressInterval); clearInterval(lineInterval); clearTimeout(finishTimer)` clears all the timers. Then the new effect body hits `if (startedRef.current) return;` and bails out before recreating timers. The timers are killed permanently within a render or two of mount.\nMitigation: \n  a) Wrap `initialize`, `update`, `assignMatch`, `synchronize`, `upgradeApex`, `refresh`, `reset` in useCallback in SessionContext, AND memoize the provider value with useMemo.\n  OR\n  b) In Hold.jsx, change deps to `[]` and capture sessionId/assignMatch via refs (since startedRef already guarantees single execution).\n  Recommend (a) as it prevents the same class of bug in other screens (Sync, Tethered also use context-supplied functions in effects/handlers)."
+}
