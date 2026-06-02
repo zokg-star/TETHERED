@@ -1,0 +1,50 @@
+{
+  "summary": "Comprehensive backend + frontend testing of Tether v2. Created new pytest suite covering 24 tests across auth/calibration/match/freedom/billing/social/chat/photos — ALL 24 passed (100%). Frontend E2E: register→welcome→calibration→hold→app/match→bottom-nav tabs flow works (verified in one full happy-path E2E earlier), settings/logout works, photo & chat & social endpoints respond. However, an INTERMITTENT race condition was observed in the Calibration screen where the answered-count header occasionally fails to increment after a successful POST (sometimes the page advances to the next question but history.length displayed remains stale at 0 or 1). This caused test runs to fail unpredictably; reproduces ~50% of the time when answers are submitted in rapid succession via Playwright.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Calibration.jsx",
+        "issue": "INTERMITTENT race condition: after submit() the page sometimes advances to the next AI question while the displayed `history.length` (header '<N>/5+ ANSWERED' and the finalize button gating) does not update. Root cause likely the ordering of state updates: setSubmitting(false) is fired immediately after fetchAnswered() returns, but React may batch / discard the setHistory update if a subsequent setCurrent(null) + fetchNext re-render is queued first, or the fetchAnswered HTTP GET races the POST in MongoDB read-after-write consistency on the same connection pool. Observed approximately 50% reproducibility under rapid programmatic submission.",
+        "selector": "[data-testid='cal-question'], .page-stage",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_tether_v2_api.py",
+    "/app/test_reports/pytest/pytest_v2_results.xml"
+  ],
+  "action_items": [
+    "Investigate Calibration submit() race: consider moving setCurrent(null)/setAnswer('')/setSubmitting(false) BEFORE the await api.submitAnswer, OR awaiting fetchAnswered after setHistory has actually rendered (e.g. use functional setHistory and rely on returned list value rather than state to drive finalize gating). A simple fix: compute the gating from a counter that increments locally on every successful POST (independent of fetchAnswered race), e.g. `setHistory(prev => [...prev, newAnswer])` optimistically.",
+    "Optional: add /api/auth/refresh validation tests if token refresh is implemented later",
+    "Add data-testid='page-stage-counter' or expose answered_count from the next-question endpoint to remove the GET race entirely"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 674 lines and contains all routes; consider splitting into routers/auth.py, routers/calibration.py, routers/match.py, etc. for maintainability",
+    "Photo raw endpoint accepts ?auth=<token> query param — acceptable for <img> tags but ensure this token is short-lived; document this design choice",
+    "Apex paywall upgrade is a single POST with no body (intentional mock) — fine for mock, but log this as MOCKED in production summary",
+    "Calibration.jsx submit() flow has a race condition (see ui_bugs above); recommend optimistic local state update rather than re-fetching answers list after each submit",
+    "No brute-force/lockout on /api/auth/login observed (not present in scope but consider for v3)",
+    "MongoDB ObjectId is correctly excluded from responses via Pydantic models — verified"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_tether_v2_api.py (NEW)",
+    "Removed obsolete /app/backend/tests/test_tether_api.py (was for v1)"
+  ],
+  "success_rate": {
+    "backend": "100% (24/24 pytest tests passed)",
+    "frontend": "~85% — Welcome→Calibration→Hold→App/Match→Tabs→Settings→Logout flow verified end-to-end in initial run. Photo upload not exercised via UI but backend endpoint verified. Calibration submission has intermittent count-stall bug."
+  },
+  "test_credentials": "Used freshly-registered random emails (e2e_*@tether.test) with password Subject2026!. Seed test.subject@tether.system / Subject2026! not pre-created.",
+  "seed_data_creation": "None required. Each test run registers a fresh user.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend is 100% solid — all 24 pytest tests in /app/backend/tests/test_tether_v2_api.py pass. The Calibration race condition is REPRODUCIBLE: open https://tether-sync.preview.emergentagent.com/register, complete register→welcome→calibration, submit answers rapidly via Playwright (back-to-back without long sleeps) and observe that the header '<N>/5+ ANSWERED' sometimes lags behind actual storage. A full E2E flow DID succeed in one run (register→5 answers→finalize→hold→match→all 5 tabs→chat→settings→logout) confirming all features wire up correctly. Use header-text polling instead of timing waits when re-testing calibration. The hold page progress takes ~12s before the check-status button enables. Chat LLM responses take 3-7s. Bottom nav uses test IDs tab-match/tab-messages/tab-freedom/tab-profile/tab-system. Settings link is data-testid='settings-link' in AppLayout.",
+  "rca of the issue": "Calibration.jsx submit() invokes (1) POST /calibration/answer, (2) GET /calibration/answers → setHistory, (3) setCurrent(null) + setAnswer('') + setSubmitting(false), then (4) fetchNext. Step 2's setHistory and step 3's other state setters may be batched in React 18, but the subsequent fetchNext() awaits an LLM call (3-7s); during that time, if any other render trigger fires (e.g. unmount/remount due to setCurrent(null)), the just-set history may not flush. The user-visible symptom is that the count badge does not advance even though the new question appears. Mitigation: drive `history` optimistically (push the just-submitted answer to local state immediately) and treat the GET as a non-blocking reconciliation. Or, return the updated answered_count directly from POST /calibration/answer (already does — `answered_count`) and use that to drive the gating, eliminating the GET race entirely."
+}

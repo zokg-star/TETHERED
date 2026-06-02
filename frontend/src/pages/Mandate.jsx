@@ -1,12 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { useSession } from "@/context/SessionContext";
+import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
 
 const HOLD_MS = 1400;
 
 export default function Mandate() {
   const navigate = useNavigate();
-  const { initialize } = useSession();
+  const { user } = useAuth();
   const [holding, setHolding] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [completing, setCompleting] = useState(false);
@@ -26,18 +26,12 @@ export default function Mandate() {
     progressTimerRef.current = setInterval(() => {
       setHoldProgress(Math.min(100, ((Date.now() - start) / HOLD_MS) * 100));
     }, 30);
-    holdTimerRef.current = setTimeout(async () => {
+    holdTimerRef.current = setTimeout(() => {
       clearInterval(progressTimerRef.current);
       setHoldProgress(100);
       setCompleting(true);
-      try {
-        await initialize();
-        navigate("/identity");
-      } catch (_) {
-        setCompleting(false);
-        setHolding(false);
-        setHoldProgress(0);
-      }
+      // Go to /route if logged in, else /register
+      navigate(user ? "/route" : "/register");
     }, HOLD_MS);
   };
 
@@ -97,6 +91,10 @@ export default function Mandate() {
         </button>
       </div>
 
+      <div className="splash-login-link">
+        <Link to="/login" data-testid="splash-login-link">RETURNING SUBJECT? SIGN IN</Link>
+      </div>
+
       {infoOpen && (
         <div className="splash-sheet-backdrop" onClick={() => setInfoOpen(false)} data-testid="splash-info-backdrop">
           <div className="splash-sheet" onClick={(e) => e.stopPropagation()} data-testid="splash-info-sheet">
@@ -110,10 +108,10 @@ export default function Mandate() {
               >×</button>
             </div>
             <div className="splash-sheet-body">
-              <p>Tether provides a single, system-assigned connection at a time. Browsing, swiping, and unilateral selection are not available.</p>
-              <p>By proceeding, you consent to the structural determination of your assigned counterpart and the collection of behavioral, biometric, and locational data required to operate the service.</p>
+              <p>Tether provides a single, system-assigned connection at a time. Browsing, swiping, and unilateral selection are not available unless you upgrade to Apex.</p>
+              <p>By proceeding, you consent to the structural determination of your assigned counterpart and the collection of behavioral, biometric, locational, and social-graph data required to operate the service.</p>
               <p>Compliance is monitored. Non-completion of assigned interaction windows may result in temporary suspension.</p>
-              <p className="splash-sheet-dim">v1.0 // SYSTEM DESIGNATION 88-B</p>
+              <p className="splash-sheet-dim">v2.0 // SYSTEM DESIGNATION 88-B</p>
             </div>
           </div>
         </div>

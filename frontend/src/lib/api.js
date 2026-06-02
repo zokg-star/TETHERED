@@ -3,33 +3,59 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
+const client = axios.create({
+  baseURL: API,
+  withCredentials: true,
+});
+
 export const api = {
-  createSession: async () => {
-    const { data } = await axios.post(`${API}/session`, { accord_accepted: true });
-    return data;
+  // Auth
+  register: (email, password, name) =>
+    client.post("/auth/register", { email, password, name }).then(r => r.data),
+  login: (email, password) =>
+    client.post("/auth/login", { email, password }).then(r => r.data),
+  logout: () => client.post("/auth/logout").then(r => r.data),
+  me: () => client.get("/auth/me").then(r => r.data),
+
+  // User
+  updateMe: (payload) => client.patch("/users/me", payload).then(r => r.data),
+
+  // Calibration
+  nextQuestion: () => client.get("/calibration/next-question").then(r => r.data),
+  submitAnswer: (question_id, question, answer) =>
+    client.post("/calibration/answer", { question_id, question, answer }).then(r => r.data),
+  getAnswers: () => client.get("/calibration/answers").then(r => r.data),
+  deleteAnswer: (qid) => client.delete(`/calibration/answers/${qid}`).then(r => r.data),
+
+  // Match
+  assignMatch: () => client.post("/match/assign").then(r => r.data),
+  currentMatch: () => client.get("/match/current").then(r => r.data),
+
+  // Freedom of Choice
+  freedom: () => client.get("/freedom/candidates").then(r => r.data),
+  upgradeApex: () => client.post("/billing/upgrade-apex").then(r => r.data),
+
+  // Chat
+  chatSend: (content) => client.post("/chat/send", { content }).then(r => r.data),
+  chatHistory: () => client.get("/chat/history").then(r => r.data),
+  chatClear: () => client.delete("/chat/history").then(r => r.data),
+
+  // Photos
+  uploadPhoto: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return client.post("/photos/upload", fd, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }).then(r => r.data);
   },
-  getSession: async (id) => {
-    const { data } = await axios.get(`${API}/session/${id}`);
-    return data;
-  },
-  updateSession: async (id, payload) => {
-    const { data } = await axios.patch(`${API}/session/${id}`, payload);
-    return data;
-  },
-  assignMatch: async (id) => {
-    const { data } = await axios.post(`${API}/session/${id}/assign-match`);
-    return data;
-  },
-  getMatch: async (id) => {
-    const { data } = await axios.get(`${API}/session/${id}/match`);
-    return data;
-  },
-  synchronize: async (id) => {
-    const { data } = await axios.post(`${API}/session/${id}/synchronize`);
-    return data;
-  },
-  upgradeApex: async (id) => {
-    const { data } = await axios.post(`${API}/session/${id}/upgrade-apex`);
-    return data;
-  },
+  deletePhoto: (id) => client.delete(`/photos/${id}`).then(r => r.data),
+
+  // Social
+  socialConnect: (platform) =>
+    client.post("/social/connect", { platform }).then(r => r.data),
+  socialDisconnect: (platform) =>
+    client.delete(`/social/${platform}`).then(r => r.data),
 };
+
+export const photoUrl = (photoId) =>
+  `${API}/photos/${photoId}/raw`;

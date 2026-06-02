@@ -1,164 +1,162 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Shell, Overlay } from "@/components/Shell";
-import { useSession } from "@/context/SessionContext";
+import { api } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
-const MODULES = [
-  {
-    id: "01",
-    title: "EMOTIONAL RESPONSE",
-    prompt: "When someone you're close to begins to withdraw emotionally, what is your first response?",
-    alpha: "Address it directly and seek clarity.",
-    beta: "Give them space and observe.",
-  },
-  {
-    id: "02",
-    title: "AUTONOMY",
-    prompt: "Which idea is more uncomfortable to you?",
-    alpha: "Total independence with no shared accountability.",
-    beta: "Deep mutual reliance on another person.",
-  },
-  {
-    id: "03",
-    title: "CONFLICT THRESHOLD",
-    prompt: "A partner asks for three weeks of silence to reset the relationship. You…",
-    alpha: "Accept and honor the silence.",
-    beta: "Reject the terms and renegotiate.",
-  },
-  {
-    id: "04",
-    title: "TIME HORIZON",
-    prompt: "A relationship is excellent but has a known, fixed end date. You tend to…",
-    alpha: "Invest fully and accept the loss.",
-    beta: "Pace yourself to minimize disruption.",
-  },
-];
-
-const TIMER_SECONDS = 7;
+const MIN_QUESTIONS = 5;
 
 export default function Calibration() {
   const navigate = useNavigate();
-  const { sessionId, update } = useSession();
-  const [moduleIdx, setModuleIdx] = useState(0);
-  const [responses, setResponses] = useState([]);
-  const [seconds, setSeconds] = useState(TIMER_SECONDS);
-  const [analyzing, setAnalyzing] = useState(false);
+  const { user, refresh } = useAuth();
+  const [current, setCurrent] = useState(null);
+  const [answer, setAnswer] = useState("");
+  const [history, setHistory] = useState([]);
+  const [loadingQ, setLoadingQ] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
-  const respondedRef = useRef(false);
 
-  const mod = MODULES[moduleIdx];
+  const fetchAnswered = useCallback(async () => {
+    try {
+      const list = await api.getAnswers();
+      setHistory(list);
+      return list;
+    } catch { return []; }
+  }, []);
+
+  const fetchNext = useCallback(async () => {
+    setLoadingQ(true);
+    try {
+      const q = await api.nextQuestion();
+      setCurrent(q);
+      setAnswer("");
+    } catch {
+      setCurrent(null);
+    } finally {
+      setLoadingQ(false);
+    }
+  }, []);
 
   useEffect(() => {
-    respondedRef.current = false;
-    setSeconds(TIMER_SECONDS);
-    const interval = setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          clearInterval(interval);
-          if (!respondedRef.current) {
-            handleChoice(Math.random() < 0.5 ? "ALPHA" : "BETA");
-          }
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moduleIdx]);
+    (async () => {
+      await fetchAnswered();
+      await fetchNext();
+    })();
+  }, [fetchAnswered, fetchNext]);
 
-  const handleChoice = (trajectory) => {
-    if (respondedRef.current) return;
-    respondedRef.current = true;
-    const newResp = [...responses, { module: mod.id, trajectory }];
-    setResponses(newResp);
-    setAnalyzing(true);
-
-    setTimeout(async () => {
-      setAnalyzing(false);
-      if (moduleIdx + 1 < MODULES.length) {
-        setModuleIdx((i) => i + 1);
+  const submit = async () => {
+    if (!current || !answer.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      await api.submitAnswer(current.id, current.question, answer);
+      const list = await fetchAnswered();
+      // Clear current and let fetchNext drive the loading state
+      setCurrent(null);
+      setAnswer("");
+      setSubmitting(false);
+      if (list.length >= MIN_QUESTIONS + 4) {
+        await finalize();
       } else {
-        setFinalizing(true);
-        if (sessionId) {
-          await update({
-            calibration_responses: newResp,
-            system_phase: "HOLD",
-          });
-        }
-        setTimeout(() => {
-          setFinalizing(false);
-          navigate("/hold");
-        }, 2200);
+        await fetchNext();
       }
-    }, 1600);
+    } catch (e) {
+      setSubmitting(false);
+    }
   };
 
+  const goBack = async () => {
+    if (history.length === 0) return;
+    const last = history[history.length - 1];
+    await api.deleteAnswer(last.question_id);
+    setCurrent({ id: last.question_id, category: "previous", question: last.question });
+    setAnswer(last.answer);
+    setHistory(history.slice(0, -1));
+  };
+
+  const finalize = async () => {
+    setFinalizing(true);
+    try { await api.updateMe({ phase: "HOLD" }); } catch {}
+    await refresh();
+    setTimeout(() => navigate("/hold"), 1200);
+  };
+
+  const canFinish = history.length >= MIN_QUESTIONS;
+
   return (
-    <Shell phase="CALIBRATION" sessionShort={sessionId?.slice(0, 6).toUpperCase()}>
+    <Shell phase="CALIBRATION" sessionShort={user?.id?.slice(-6).toUpperCase()}>
       <div className="page-header">
-        <div className="page-stage">STAGE 03 / 05 — MODULE {mod.id} OF 04</div>
-        <h1 className="page-title" data-testid="calibration-title">{mod.title}</h1>
+        <div className="page-stage">
+          PSYCHOLOGICAL INTAKE — {history.length}/{MIN_QUESTIONS}+ ANSWERED
+        </div>
+        <h1 className="page-title">CALIBRATION</h1>
+        <p className="page-lede">
+          Answer openly. The System uses your written responses to model your behavioral fingerprint.
+          There is no timer. There are no wrong answers.
+        </p>
       </div>
 
-      <div className="cal-meta">
-        <div className="cal-meta-row">
-          <span>RESPONSE WINDOW</span>
-          <span
-            className={`cal-meta-value ${seconds <= 3 ? "is-urgent" : ""}`}
-            data-testid="calibration-countdown"
-          >{String(seconds).padStart(2, "0")}s</span>
-        </div>
-        <div className="cal-meta-bar">
-          <div
-            className={`cal-meta-bar-fill ${seconds <= 3 ? "is-urgent" : ""}`}
-            style={{ width: `${(seconds / TIMER_SECONDS) * 100}%` }}
+      {loadingQ && (
+        <div className="cal-q-loading">THE SYSTEM IS COMPOSING A QUESTION…</div>
+      )}
+
+      {!loadingQ && current && (
+        <>
+          <div className="cal-q-cat" data-testid="cal-category">{current.category}</div>
+          <div className="cal-q-text" data-testid="cal-question">{current.question}</div>
+
+          <textarea
+            className="cal-answer"
+            placeholder="Type your honest response…"
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            rows={6}
+            data-testid="cal-answer"
           />
-        </div>
-      </div>
 
-      <div className="cal-prompt" data-testid="calibration-prompt">
-        {mod.prompt}
-      </div>
-
-      <div className="cal-options">
-        <button
-          className="cal-option"
-          onClick={() => handleChoice("ALPHA")}
-          data-testid="calibration-alpha-button"
-        >
-          <span className="cal-option-key">A</span>
-          <span className="cal-option-text">{mod.alpha}</span>
-        </button>
-        <button
-          className="cal-option"
-          onClick={() => handleChoice("BETA")}
-          data-testid="calibration-beta-button"
-        >
-          <span className="cal-option-key">B</span>
-          <span className="cal-option-text">{mod.beta}</span>
-        </button>
-      </div>
+          <div className="cal-actions">
+            <button
+              className="ghost-action"
+              onClick={goBack}
+              disabled={history.length === 0 || submitting}
+              data-testid="cal-back"
+              style={{ flex: 1, marginTop: 0 }}
+            >
+              ← BACK
+            </button>
+            <button
+              className="primary-action"
+              onClick={submit}
+              disabled={!answer.trim() || submitting}
+              data-testid="cal-submit"
+              style={{ flex: 2, marginTop: 0 }}
+            >
+              {submitting ? "RECORDING…" : "SUBMIT & CONTINUE"}
+            </button>
+          </div>
+        </>
+      )}
 
       <div className="flex-grow" />
 
-      <div className="page-foot">
-        {moduleIdx + 1} / {MODULES.length} MODULES COMPLETE
+      {canFinish && !finalizing && (
+        <button
+          className="apex-action"
+          style={{ borderColor: "#fff", color: "#fff" }}
+          onClick={finalize}
+          data-testid="cal-finalize"
+        >
+          FINALIZE PROFILE & RECEIVE ASSIGNMENT
+        </button>
+      )}
+
+      <div className="page-foot" style={{ marginTop: 14 }}>
+        {history.length < MIN_QUESTIONS
+          ? `${MIN_QUESTIONS - history.length} MORE TO UNLOCK ASSIGNMENT`
+          : "PROFILE READY — FINALIZE WHEN READY"}
       </div>
 
-      {analyzing && (
-        <Overlay
-          text="ANALYZING RESPONSE…"
-          variant="neutral"
-          testId="calibration-analyzing-overlay"
-        />
-      )}
       {finalizing && (
-        <Overlay
-          text="COMPILING PROFILE…"
-          variant="neutral"
-          testId="calibration-finalizing-overlay"
-        />
+        <Overlay text="Compiling profile…" variant="neutral" testId="cal-finalizing" />
       )}
     </Shell>
   );
