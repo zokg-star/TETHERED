@@ -1,4 +1,5 @@
 import React from "react";
+import CompliancePulse from "@/components/CompliancePulse";
 
 export const Shell = ({ children, phase, sessionShort }) => {
   return (
@@ -6,7 +7,7 @@ export const Shell = ({ children, phase, sessionShort }) => {
       <div className="shell-bar shell-bar-onboard">
         <div className="shell-bar-left">
           <span className="shell-bar-brand">TETHER</span>
-          <span className="compliance-pulse compliance-pulse-healthy" aria-hidden="true" />
+          <CompliancePulse />
         </div>
         <span className="shell-bar-meta">
           {phase || "—"}{sessionShort ? ` · ${sessionShort}` : ""}

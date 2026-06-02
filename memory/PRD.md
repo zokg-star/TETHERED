@@ -1,76 +1,82 @@
 # Tether — PRD
 
 ## Original Problem Statement
-Mobile-first dystopian dating web app (Black Mirror aesthetic). The System assigns one match at a time. Strict dark theme. Latest expansion (v2) adds: full account system, AI-generated psychological calibration (untimed, written answers), 5 bottom tabs (Match / Dossier / Freedom / Profile / System AI chat), profile photo uploads to object storage, mocked social-graph connections, and a Freedom-of-Choice paywall.
+Mobile-first dystopian dating web app (Black Mirror aesthetic). One match at a time, assigned by The System. v3 expands onboarding to be comprehensive (preferences, AI calibration, mini-games, photos, face scan) and reorganizes the app into 4 bottom tabs.
 
 ## Architecture
-- **Backend**: FastAPI + Motor (MongoDB async). JWT auth with httpOnly cookies. Emergent Object Storage for photos. Claude Sonnet 4.5 (via Emergent Universal Key + `emergentintegrations`) powers (1) calibration question generation and (2) the System chat persona.
-- **Frontend**: React 19 + react-router-dom 7, framer-motion fade transitions, axios with credentials, JetBrains Mono / Courier monospace, dark dystopian theme with hairline borders.
-- **Database collections**: `users`, `matches`, `calibration_answers`, `chat_messages`.
+- **Backend**: FastAPI + Motor (MongoDB). JWT (httpOnly cookies) + bcrypt. Emergent Object Storage for photos. Claude Sonnet 4.5 (via Emergent LLM key) for calibration question generation, the System chat, and proactive opener generation.
+- **Frontend**: React 19 + react-router-dom 7 + framer-motion fade transitions. JetBrains Mono / Courier monospace. Dark theme with hairline borders and CRT scanline.
+- **Collections**: `users`, `matches`, `calibration_answers`, `chat_messages`.
 
-## Implementation Status (Feb 2026 — Iteration 4: v2 COMPLETE)
+## Implementation Status (Feb 2026 — Iteration 5: v3 COMPLETE)
 
-### Onboarding flow
-- `/` Splash with HOLD-TO-BEGIN orb (1.4s hold)
-- `/register` and `/login` (JWT email/password, bcrypt, httpOnly cookies)
-- `/welcome` 4-rule briefing (calibration, assignment, verification, the system) + warning about compliance
-- `/calibration` — **untimed AI-generated open-text questions** powered by Claude Sonnet 4.5. Each answered question persists. Back button retracts last answer. Counter is **optimistic** (race-fix applied iter 4). Finalize button appears after 5 answers.
-- `/hold` 10-second mainframe terminal log; on completion, `/api/match/assign` selects from 6 mocked counterparts and sets 6h expiration. VIEW ASSIGNMENT routes to /app/match.
+### Onboarding flow (sequential, gated by `user.phase`)
+1. `/` Splash — HOLD-TO-BEGIN orb (1.4s hold)
+2. `/register` or `/login` — JWT email/password
+3. `/welcome` — 4-rule briefing, location requested as system prompt (not its own page)
+4. `/preferences` — 6 steps: gender, interested_in, looking_for, relationship_style, perfect-match description (open text), 3-5 key traits multi-select
+5. `/calibration` — untimed AI-generated open-text psychological questions (5+ required, back-button supported)
+6. `/games` — 3 mini-games: REACTION SPEED (avg ms over 3 trials), PATTERN MEMORY (level reached), VALUE SORT (drag-rank 6 traits)
+7. `/photos` — min 2 photos uploaded to Emergent object storage
+8. `/face-scan` — webcam liveness loop (center / blink / turn-head) + MOCKED face-match returning 91-98% confidence
+9. `/hold` — 10s mainframe terminal + match assignment
+10. `/app/match` — landed in the in-app shell
 
-### App tabs (after onboarding)
-- `/app/match` — live decrementing 6h countdown + match card with full stats + accept/decline (UI only, action wired stub)
-- `/app/messages` (DOSSIER) — full system-generated psychological profile of counterpart (likes/dislikes, occupation, education, physical, system note, apex vectors locked unless apex)
-- `/app/freedom` (FREEDOM) — paywall tab with Apex CTA ($24/mo, simulated), blurred candidate grid that unblurs after upgrade
-- `/app/profile` — photo upload/delete to Emergent object storage, social connect (LinkedIn/YouTube/Instagram/Spotify/Twitter, all **MOCKED** returning fake insights + data-point counts), link to extend calibration
-- `/app/system` — AI chat with The System using Claude Sonnet 4.5. Persistent history. Cold therapist/friend persona with full system prompt drawing on user's calibration + name + phase + tier
-- `/app/settings` — account info, tier, compliance index, data & privacy disclosure, reset-calibration, sign out
+### App tabs (post-onboarding)
+Bottom nav, left→right: **MATCH | APEX | SYSTEM | PROFILE**
+- **MATCH** — photo carousel (3 portraits per match), full report (compatibility/stability/risk/education/physical), likes/dislikes, system note, deep vectors locked for non-apex, accept/decline actions, +**3 "OTHER SUBJECTS NEAR YOU" blurred teaser cards** for non-apex users (drives upgrade)
+- **APEX** — paywall CTA with $24/mo plan + 6-candidate grid (blurred for standard, unblurred for apex), simulated upgrade
+- **SYSTEM** — modern ChatGPT-style chat with Claude. Pill bubbles, suggestion chips, round send button, typing dots, CLEAR. Idle-aware: after 90s of silence the System pushes a **proactive opener** generated via `/api/system/proactive`
+- **PROFILE** — account summary, photos grid, social connect/disconnect (mocked), extend-calibration link, DATA & PRIVACY sheet, SIGN OUT (moved here from top bar)
 
-### Backend endpoints
-- Auth: POST `/api/auth/register|login|logout`, GET `/api/auth/me`
-- User: PATCH `/api/users/me`
-- Calibration: GET `/api/calibration/next-question` (Claude-generated), POST `/api/calibration/answer` (returns answered_count), GET `/api/calibration/answers`, DELETE `/api/calibration/answers/{id}`
-- Match: POST `/api/match/assign`, GET `/api/match/current`
-- Freedom: GET `/api/freedom/candidates`, POST `/api/billing/upgrade-apex`
-- Chat: POST `/api/chat/send` (Claude), GET `/api/chat/history`, DELETE `/api/chat/history`
-- Photos: POST `/api/photos/upload`, DELETE `/api/photos/{id}`, GET `/api/photos/{id}/raw?auth=<token>` (Emergent object storage)
-- Social (MOCKED): POST `/api/social/connect`, DELETE `/api/social/{platform}`
+### Top bar (all in-app & onboarding pages)
+- Left: `TETHER` + **breathing red compliance pulse** (red=healthy, amber=warning, fast=danger — reflects user.compliance_index)
+- Right: phase tag (onboarding) / empty (in-app)
+- Settings & logout icons **removed** — logout now lives in Profile tab
 
-### Verified (iteration 4)
-- 24/24 backend pytest tests pass (auth, calibration, match, freedom/billing, social, chat, photos)
-- E2E onboarding + 5-tab nav verified live via playwright
-- Calibration race condition fixed (optimistic counter increments 0→1→2→3→4→5 reliably)
-- Claude Sonnet 4.5 producing real psychological questions and in-character system chat replies
+### Backend endpoints added in v3
+- `POST /api/onboarding/face-verify` — mocked (requires ≥1 photo), 91-98% confidence
+- `POST /api/onboarding/game-score` — `{game, score}`, flips `onboarding.games_done` when all 3 recorded
+- `POST /api/system/proactive` — Claude-generated re-engagement opener
+
+### User model added fields
+`gender`, `interested_in`, `looking_for`, `perfect_match_description`, `key_traits[]`, `values_ranking[]`, `relationship_style`, `is_limited`, `onboarding{ preferences_done, calibration_done, games_done, photos_done, face_verified }`, `game_scores{ reaction, memory, value_sort }`
+
+### Verified (iteration 5)
+- **26/26 backend pytest tests pass** (11 new v3 + 15 v2 regression)
+- Full E2E onboarding (preferences → calibration → games → photos → face-scan → hold → match) verified live
+- 4-tab navigation in new order works
+- System chat modernized, proactive opener wired
+- Compliance pulse visible across all pages (testid contract restored in iter 5 fix)
 
 ## Backlog / Next Steps (P0 → P2)
 
 ### P0 — Next iteration
-- Real two-user pairing (websocket/realtime, replace mocked counterparts)
-- Real Stripe billing for Apex (currently simulated)
-- GPS date verification ("CO-PRESENCE DETECTED" geofence flow)
-- Date scheduling + time-window expiration enforcement
-- Post-date evaluation form (compatibility/comfort/trust/interest)
+- Real two-user pairing (websocket, replace mock pool)
+- Real Stripe billing for APEX (currently simulated)
+- GPS date verification + date scheduling + post-date evaluation forms
+- Real face-match API (AWS Rekognition/Face++)
 
 ### P1
-- Real OAuth for LinkedIn/YouTube/Instagram/Spotify/Twitter (currently MOCKED — replaces fake insights with real ingestion)
-- Push notifications using the 20-event `system_notifications` JSON
-- Real ID upload + face/liveness verification
-- Admin / System operator dashboard
+- Real OAuth for LinkedIn/YouTube/Instagram/Spotify/Twitter (currently MOCKED)
 - Brute-force protection on /auth/login
 - Token refresh endpoint
+- Push notifications using the 20-event `system_notifications` JSON
+- Onboarding resume: detect partial completion and route user back to correct step
+- Server refactor: split `server.py` (currently 802 lines) into routers per domain
 
 ### P2
-- Tether match history / "validated connection" archive
-- Compliance score panel with violation tracking
-- "Subject presence" indicator (online/idle/offline) on /app/match
-- Corner crosshair / SYSTEM TIME clock atmospherics
+- Compliance score panel + violation tracking
+- "Subject presence" indicator (online/idle) on /app/match
+- Match history / "validated connection" archive
 
 ## Files
 - `/app/backend/server.py` — all endpoints + Claude integration
-- `/app/backend/.env` — EMERGENT_LLM_KEY, JWT_SECRET, MONGO_URL, DB_NAME
-- `/app/frontend/src/App.js` — routes (auth-gated + fade transitions)
-- `/app/frontend/src/context/AuthContext.jsx` — JWT cookie auth state
-- `/app/frontend/src/lib/api.js` — axios client (withCredentials:true)
-- `/app/frontend/src/pages/Mandate.jsx, Auth.jsx, Welcome.jsx, Calibration.jsx, Hold.jsx, AppLayout.jsx`
-- `/app/frontend/src/pages/tabs/{MatchTab, MessagesTab, FreedomTab, ProfileTab, SystemTab, SettingsTab}.jsx`
-- `/app/frontend/src/components/{Shell, BottomNav}.jsx`
-- `/app/frontend/src/index.css` — full theme + all component CSS
+- `/app/backend/.env` — EMERGENT_LLM_KEY, JWT_SECRET, MONGO_URL, DB_NAME, FRONTEND_URL
+- `/app/frontend/src/App.js` — routes (auth + phase routing + fade transitions)
+- `/app/frontend/src/context/AuthContext.jsx`
+- `/app/frontend/src/lib/api.js`
+- `/app/frontend/src/pages/{Mandate, Auth, Welcome, Preferences, Calibration, Games, PhotoStep, FaceScan, Hold, AppLayout}.jsx`
+- `/app/frontend/src/pages/tabs/{MatchTab, ApexTab, SystemTab, ProfileTab}.jsx`
+- `/app/frontend/src/components/{Shell, BottomNav, CompliancePulse}.jsx`
+- `/app/frontend/src/index.css` — full theme + all component styles
