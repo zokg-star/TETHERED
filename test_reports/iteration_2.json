@@ -1,0 +1,52 @@
+{
+  "summary": "RETEST of Hold-screen fix. Verified Mandate → Identity → Calibration all 4 modules → /hold transition still works. CRITICAL: Hold screen is STILL stuck at 0% — progress bar never advances, terminal log only shows the blinking cursor, [CHECK SYSTEM STATUS] never enables. The SessionContext memoization fix is correct (and was necessary), but it does NOT address the actual root cause, which is React.StrictMode double-invoke combined with the persistent `startedRef` guard in Hold.jsx. The full E2E flow could not be completed beyond /hold.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Hold.jsx",
+        "issue": "Bug NOT fixed. Hold progress stays at 0% for 13+ seconds; [data-testid=\"hold-progress-value\"] reads `0%` consistently at 1s/3s/6s/9s/12s/13.5s. Terminal log [data-testid=\"hold-terminal-log\"] contains only the cursor (1 child element). [data-testid=\"hold-check-status-button\"] is `disabled` indefinitely. Root cause: `<React.StrictMode>` in /app/frontend/src/index.js double-invokes effects on mount. Sequence: (1) effect runs, `startedRef.current = true`, timers created, cleanup returned. (2) StrictMode unmount: cleanup fires → `clearInterval` x2 + `clearTimeout` kills all timers. (3) Effect re-runs, but `startedRef.current === true` so early-return executes and timers are NEVER recreated. The previous memoization fix (useCallback/useMemo on SessionContext) was correct and necessary, but the actual blocker is the `startedRef` early-return pattern, which is fundamentally incompatible with StrictMode's intentional double-invoke.",
+        "selector": "[data-testid='hold-progress-value']=0%, [data-testid='hold-check-status-button'] permanently disabled, [data-testid='hold-terminal-log'] empty",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Hold → /sync",
+        "issue": "Because Hold never completes, the assign-match POST is never triggered from the UI; user cannot reach /sync or /tethered through normal flow. Sync and Tethered screens could not be verified end-to-end in this iteration.",
+        "affected_selectors": ["[data-testid='hold-check-status-button']"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_tether_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX Hold.jsx properly. Three valid options (recommend option A):",
+    "OPTION A (recommended, smallest diff): Remove the `startedRef` early-return guard. Instead, rely on the natural effect lifecycle. Use a local `cancelled` flag captured in closure; on cleanup set `cancelled=true` AND clear timers. Then in the StrictMode second invocation a fresh set of timers is created and they will tick correctly. Concretely: drop lines `if (startedRef.current) return; startedRef.current = true;` (lines 36-37) and the `startedRef` declaration. Keep the captured-const sessionId/assignMatch pattern. Also leave deps `[sessionId, assignMatch]` since SessionContext is now memoized.",
+    "OPTION B: Keep startedRef but RESET it inside cleanup: `return () => { clearInterval(...); clearTimeout(...); startedRef.current = false; };` so the second StrictMode invocation re-creates timers.",
+    "OPTION C: Remove `<React.StrictMode>` wrapper in /app/frontend/src/index.js. NOT recommended — StrictMode catches real bugs.",
+    "After fix, re-run the same E2E playwright test to confirm progress reaches 100%, button enables, and /sync → /tethered work."
+  ],
+  "critical_code_review_comments": [
+    "Hold.jsx uses an anti-pattern with `startedRef` as a top-of-effect early-return guard. This is fundamentally incompatible with React 18 StrictMode (and with any legitimate effect re-run). The pattern was already flagged in iteration 1 as fragile and the diagnosis turned out to be only partially correct. The memoization fix in SessionContext was correct but insufficient.",
+    "SessionContext.jsx memoization (useCallback + useMemo) is now well-implemented and prevents downstream re-render storms — keep this change.",
+    "Consider auditing other timer-based screens (Sync.jsx, Calibration.jsx, Tethered.jsx countdown) for the same StrictMode-incompatible startedRef pattern. Sync.jsx & Tethered.jsx were not reachable in this iteration due to the Hold blocker, so their StrictMode behaviour is unverified."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A — skipped per request (was 100% in iteration 1)",
+    "frontend": "~67% — Mandate, Identity, Calibration confirmed working; Hold BROKEN; Sync + Tethered unreachable through normal flow"
+  },
+  "test_credentials": "N/A — session-based, no auth",
+  "seed_data_creation": "Test session created via API during E2E run (one throwaway session in tether_sessions collection). No cleanup performed; acceptable for ephemeral test data.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Hold.jsx bug is NOT fixed despite the SessionContext memoization patch. The actual fix required is to remove or reset the `startedRef.current` early-return guard in Hold.jsx's main useEffect (see action_items OPTION A). After the fix, re-run E2E: progress should reach 100% in ~12s, terminal log should fill with 16 lines + cursor, button should enable, click navigates to /sync where the biometric pad needs ~3s mouse-down to advance to /tethered. Geolocation permission must be granted in the playwright context (ctx.grant_permissions(['geolocation'], origin=...) and ctx.set_geolocation(...)) for the Identity page Validate button to enable. localStorage key to reset between runs: `tether_session_id`.",
+  "rca of the issue": "BUG: Hold screen progress permanently stuck at 0%.\nREPRO: 1) Reset localStorage.tether_session_id. 2) Complete Mandate → Identity → Calibration normally. 3) Land on /hold. 4) Wait 13+ seconds. 5) Observe progress=0%, button disabled, terminal log empty.\nRCA: React 18's <React.StrictMode> wrapper in /app/frontend/src/index.js intentionally double-invokes effects on mount in development. In Hold.jsx's useEffect (lines 35-71), the sequence is:\n  (1) First invocation: `if (startedRef.current) return;` → false → set `startedRef.current = true`, create progressInterval / lineInterval / finishTimer, return cleanup that clears all three.\n  (2) StrictMode simulated unmount: the cleanup runs → all three timers are cleared.\n  (3) Second invocation: `if (startedRef.current) return;` → true → early return WITHOUT recreating any timers.\n  Net result: timers exist for milliseconds then are killed forever. Progress never updates from 0.\nWhy iteration 1's diagnosis was incomplete: iteration 1 attributed the bug to SessionContext re-renders causing the effect to re-run. That mechanism does exist and the memoization fix in iteration 2 correctly eliminates it. However, even without any SessionContext-triggered re-runs, StrictMode alone reproduces the bug. The fix in iteration 2 was necessary but not sufficient.\nMITIGATION (recommended): In Hold.jsx remove the `startedRef` lines 33, 36, 37 entirely, and remove the ref declaration. The effect will naturally run twice in dev (StrictMode) and once in prod, with the first run's cleanup firing in dev — both invocations create fresh timers, the SECOND set of which ticks to completion. Production behaviour is single-invocation and works correctly. Alternatively, reset `startedRef.current = false` inside the cleanup callback."
+}

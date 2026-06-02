@@ -36,6 +36,8 @@ export default function Hold() {
     if (startedRef.current) return;
     startedRef.current = true;
 
+    const captureSessionId = sessionId;
+    const captureAssignMatch = assignMatch;
     const start = Date.now();
     const progressInterval = setInterval(() => {
       const elapsed = Date.now() - start;
@@ -52,8 +54,8 @@ export default function Hold() {
     }, HOLD_DURATION_MS / (LOG_LINES.length + 1));
 
     const finishTimer = setTimeout(async () => {
-      if (sessionId) {
-        try { await assignMatch(); } catch (_) {}
+      if (captureSessionId) {
+        try { await captureAssignMatch(); } catch (_) {}
       }
       setStatusReady(true);
       clearInterval(progressInterval);

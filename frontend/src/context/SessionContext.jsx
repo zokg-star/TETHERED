@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { api } from "@/lib/api";
 
 const SessionContext = createContext(null);
@@ -24,7 +24,6 @@ export const SessionProvider = ({ children }) => {
       }
       return s;
     } catch (e) {
-      // Session invalid — purge
       localStorage.removeItem(STORAGE_KEY);
       setSessionId(null);
       setSession(null);
@@ -34,7 +33,7 @@ export const SessionProvider = ({ children }) => {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  const initialize = async () => {
+  const initialize = useCallback(async () => {
     setLoading(true);
     const s = await api.createSession();
     localStorage.setItem(STORAGE_KEY, s.id);
@@ -42,52 +41,55 @@ export const SessionProvider = ({ children }) => {
     setSession(s);
     setLoading(false);
     return s;
-  };
+  }, []);
 
-  const update = async (payload) => {
-    if (!sessionId) return null;
-    const s = await api.updateSession(sessionId, payload);
+  const update = useCallback(async (payload) => {
+    const id = localStorage.getItem(STORAGE_KEY);
+    if (!id) return null;
+    const s = await api.updateSession(id, payload);
     setSession(s);
     return s;
-  };
+  }, []);
 
-  const assignMatch = async () => {
-    if (!sessionId) return null;
-    const m = await api.assignMatch(sessionId);
+  const assignMatch = useCallback(async () => {
+    const id = localStorage.getItem(STORAGE_KEY);
+    if (!id) return null;
+    const m = await api.assignMatch(id);
     setMatch(m);
-    await refresh();
+    const s = await api.getSession(id);
+    setSession(s);
     return m;
-  };
+  }, []);
 
-  const synchronize = async () => {
-    if (!sessionId) return null;
-    const s = await api.synchronize(sessionId);
+  const synchronize = useCallback(async () => {
+    const id = localStorage.getItem(STORAGE_KEY);
+    if (!id) return null;
+    const s = await api.synchronize(id);
     setSession(s);
     return s;
-  };
+  }, []);
 
-  const upgradeApex = async () => {
-    if (!sessionId) return null;
-    const s = await api.upgradeApex(sessionId);
+  const upgradeApex = useCallback(async () => {
+    const id = localStorage.getItem(STORAGE_KEY);
+    if (!id) return null;
+    const s = await api.upgradeApex(id);
     setSession(s);
     return s;
-  };
+  }, []);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setSessionId(null);
     setSession(null);
     setMatch(null);
-  };
+  }, []);
 
-  return (
-    <SessionContext.Provider value={{
-      sessionId, session, match, loading,
-      initialize, update, assignMatch, synchronize, upgradeApex, refresh, reset,
-    }}>
-      {children}
-    </SessionContext.Provider>
-  );
+  const value = useMemo(() => ({
+    sessionId, session, match, loading,
+    initialize, update, assignMatch, synchronize, upgradeApex, refresh, reset,
+  }), [sessionId, session, match, loading, initialize, update, assignMatch, synchronize, upgradeApex, refresh, reset]);
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 };
 
 export const useSession = () => {
