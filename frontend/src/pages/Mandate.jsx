@@ -53,7 +53,6 @@ export default function Mandate() {
     <div className="splash-shell" data-testid="tether-shell">
       <div className="splash-grid" aria-hidden="true" />
 
-      {/* Info trigger */}
       <button
         className="splash-info-btn"
         onClick={() => setInfoOpen(true)}
@@ -63,7 +62,6 @@ export default function Mandate() {
         <span className="splash-info-icon">i</span>
       </button>
 
-      {/* Brand */}
       <div className="splash-brand">
         <h1 className="splash-wordmark" data-testid="splash-title">TETHER</h1>
         <div className="splash-rule" />
@@ -72,7 +70,6 @@ export default function Mandate() {
         </div>
       </div>
 
-      {/* Hold button */}
       <div className="splash-action">
         <button
           className={`hold-orb ${holding ? "is-holding" : ""} ${completing ? "is-complete" : ""}`}
@@ -98,12 +95,8 @@ export default function Mandate() {
             {completing ? "ENTERING" : holding ? "HOLD" : "HOLD TO BEGIN"}
           </span>
         </button>
-        <div className="splash-foot">
-          PRESS &amp; HOLD TO PROCEED
-        </div>
       </div>
 
-      {/* Info sheet */}
       {infoOpen && (
         <div className="splash-sheet-backdrop" onClick={() => setInfoOpen(false)} data-testid="splash-info-backdrop">
           <div className="splash-sheet" onClick={(e) => e.stopPropagation()} data-testid="splash-info-sheet">
@@ -117,7 +110,7 @@ export default function Mandate() {
               >×</button>
             </div>
             <div className="splash-sheet-body">
-              <p>The Tether Cooperative provides a single, system-assigned connection at a time. Browsing, swiping, and unilateral selection are not available.</p>
+              <p>Tether provides a single, system-assigned connection at a time. Browsing, swiping, and unilateral selection are not available.</p>
               <p>By proceeding, you consent to the structural determination of your assigned counterpart and the collection of behavioral, biometric, and locational data required to operate the service.</p>
               <p>Compliance is monitored. Non-completion of assigned interaction windows may result in temporary suspension.</p>
               <p className="splash-sheet-dim">v1.0 // SYSTEM DESIGNATION 88-B</p>

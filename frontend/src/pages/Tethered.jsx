@@ -11,7 +11,7 @@ const formatRemaining = (ms) => {
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
   return {
-    days: String(days).padStart(3, "0"),
+    days: String(days).padStart(2, "0"),
     hrs: String(hrs).padStart(2, "0"),
     mins: String(mins).padStart(2, "0"),
     secs: String(secs).padStart(2, "0"),
@@ -19,16 +19,18 @@ const formatRemaining = (ms) => {
 };
 
 const LOCKED_FIELDS = [
-  { key: "height_metric", label: "HEIGHT METRICS" },
-  { key: "financial_generation", label: "FINANCIAL GENERATION" },
-  { key: "behavioral_volatility", label: "BEHAVIORAL VOLATILITY" },
+  { key: "height_metric", label: "PHYSICAL PROFILE" },
+  { key: "financial_generation", label: "FINANCIAL TRAJECTORY" },
+  { key: "behavioral_volatility", label: "BEHAVIORAL INDEX" },
 ];
 
 const APEX_FIELDS = [
-  { key: "apex_volatility_vector", label: "VOLATILITY VECTOR" },
+  { key: "apex_volatility_vector", label: "VOLATILITY FORECAST" },
   { key: "apex_rejection_pathway", label: "REJECTION PATHWAY" },
   { key: "apex_conflict_forecast", label: "CONFLICT FORECAST" },
 ];
+
+const stripPrefix = (s = "") => s.replace(/^NODE-ASSIGNEE:\s*/i, "");
 
 export default function Tethered() {
   const navigate = useNavigate();
@@ -45,8 +47,8 @@ export default function Tethered() {
   if (!session || !match) {
     return (
       <Shell phase="TETHERED">
-        <div style={{ marginTop: 60 }} className="system-body text-center">
-          // RETRIEVING TETHER ROW…
+        <div style={{ marginTop: 60 }} className="page-lede text-center">
+          Retrieving connection…
         </div>
       </Shell>
     );
@@ -65,137 +67,99 @@ export default function Tethered() {
       await upgradeApex();
       setUpgrading(false);
       setShowApexConfirm(true);
-      setTimeout(() => setShowApexConfirm(false), 2200);
+      setTimeout(() => setShowApexConfirm(false), 2000);
     }, 1400);
   };
 
   return (
     <Shell phase="TETHERED" sessionShort={sessionId?.slice(0, 6).toUpperCase()}>
-      <div style={{ marginTop: 14 }}>
-        <div className="system-mono-small">
-          {isApex
-            ? "// APEX PROTOCOL // RE-CALIBRATING SYSTEM BIAS"
-            : "TETHER CORPORATION // PROPERTY OF THE SYSTEM"}
-        </div>
-        <h1 className="system-title" style={{ marginTop: 8 }} data-testid="tethered-title">
-          THE TETHERED HUB
-        </h1>
-        <p className="system-alert" style={{ marginTop: 10, fontSize: 10 }}>
-          THE NODE IS LOCKED. RECOURSE EXPIRES IN:
-        </p>
+      <div className="page-header">
+        <div className="page-stage">{isApex ? "APEX PROTOCOL" : "ACTIVE CONNECTION"}</div>
+        <h1 className="page-title" data-testid="tethered-title">TETHERED</h1>
       </div>
 
-      <div className="expiration-clock" data-testid="tethered-expiration-clock">
-        <div className="clock-label">RELATIONSHIP EXPIRATION TIMELINE</div>
+      <div className="clock" data-testid="tethered-expiration-clock">
+        <div className="clock-label">CONNECTION EXPIRES IN</div>
         <div className="clock-digits">
-          {t.days} : {t.hrs} : {t.mins} : {t.secs}
+          <span>{t.days}</span><span className="clock-sep">:</span>
+          <span>{t.hrs}</span><span className="clock-sep">:</span>
+          <span>{t.mins}</span><span className="clock-sep">:</span>
+          <span>{t.secs}</span>
         </div>
-        <div className="clock-label" style={{ marginTop: 6, color: "#553" }}>
-          DAYS // HOURS // MINUTES // SECONDS
-        </div>
+        <div className="clock-units">DAYS &nbsp; HRS &nbsp; MIN &nbsp; SEC</div>
       </div>
 
       {/* Match card */}
-      <div style={{ border: "1px solid var(--system-line)", padding: 14, background: "#040404" }}>
-        <div className="system-mono-small" style={{ fontSize: 9 }}>ASSIGNED CANDIDATE</div>
-        <div style={{ display: "flex", gap: 14, alignItems: "stretch", marginTop: 10 }}>
-          <div style={{ width: 100, flexShrink: 0 }}>
-            <div className="node-avatar" data-testid="tethered-match-avatar">
-              <div className="corner tl" /><div className="corner tr" />
-              <div className="corner bl" /><div className="corner br" />
-              <div className="silhouette" />
-            </div>
-          </div>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-            <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1 }} data-testid="tethered-match-designation">
-              {match.designation}
-            </div>
-            <div style={{ fontSize: 10, color: "#888", marginTop: 6, letterSpacing: 1 }}>
-              COMPATIBILITY: <span className="text-white">{match.compatibility_index}%</span>
-            </div>
-            <div style={{ fontSize: 10, color: "#888", marginTop: 4, letterSpacing: 1 }}>
-              STABILITY: <span className="text-white">{match.stability_index}</span>
-            </div>
-            <div style={{ fontSize: 10, color: "#888", marginTop: 4, letterSpacing: 1 }}>
-              RISK: <span className="text-crimson">{match.risk_level}</span>
-            </div>
-          </div>
+      <div className="match">
+        <div className="match-avatar" data-testid="tethered-match-avatar">
+          <div className="match-avatar-glyph" />
         </div>
-        <div style={{ marginTop: 12, fontSize: 10, color: "#aaa", lineHeight: 1.7, letterSpacing: 0.5 }}>
-          // SYSTEM NOTE: {match.system_note}
+        <div className="match-meta">
+          <div className="match-name" data-testid="tethered-match-designation">
+            SUBJECT {stripPrefix(match.designation)}
+          </div>
+          <div className="match-stats">
+            <div><span>COMPATIBILITY</span><b>{match.compatibility_index}%</b></div>
+            <div><span>STABILITY</span><b>{match.stability_index}</b></div>
+            <div><span>RISK</span><b className="text-crimson">{match.risk_level}</b></div>
+          </div>
+          <div className="match-note">{match.system_note}</div>
         </div>
       </div>
 
-      {/* Locked / Decrypted fields */}
-      <div style={{ marginTop: 18 }}>
-        <div className="system-mono-small" style={{ marginBottom: 8 }}>
-          {isApex ? "DECRYPTED VECTORS // APEX TIER" : "STANDARD TIER // ENCRYPTED VECTORS"}
+      <div className="vector-section">
+        <div className="vector-section-label">
+          {isApex ? "DECRYPTED VECTORS" : "RESTRICTED VECTORS"}
         </div>
 
         {LOCKED_FIELDS.map((f) =>
           isApex ? (
-            <div className="decrypted-field" key={f.key} data-testid={`tethered-decrypted-${f.key}`}>
-              <span className="label">{f.label}</span>
-              <span className="value">{match[f.key]}</span>
+            <div className="vector-row is-revealed" key={f.key} data-testid={`tethered-decrypted-${f.key}`}>
+              <span className="vector-label">{f.label}</span>
+              <span className="vector-value">{match[f.key]}</span>
             </div>
           ) : (
-            <div className="paywall-locked" key={f.key} data-testid={`tethered-locked-${f.key}`}>
-              <span className="label">{f.label}</span>
-              <span className="value">[ LOCKED ]</span>
+            <div className="vector-row is-locked" key={f.key} data-testid={`tethered-locked-${f.key}`}>
+              <span className="vector-label">{f.label}</span>
+              <span className="vector-value vector-value-locked">{match[f.key]}</span>
             </div>
           )
         )}
 
         {isApex && APEX_FIELDS.map((f) => (
-          <div className="decrypted-field" key={f.key} data-testid={`tethered-apex-${f.key}`}>
-            <span className="label">{f.label}</span>
-            <span className="value">{match[f.key]}</span>
+          <div className="vector-row is-revealed" key={f.key} data-testid={`tethered-apex-${f.key}`}>
+            <span className="vector-label">{f.label}</span>
+            <span className="vector-value">{match[f.key]}</span>
           </div>
         ))}
       </div>
 
       {!isApex ? (
         <button
-          className="tether-btn apex-btn"
-          style={{ marginTop: 22 }}
+          className="apex-action"
           disabled={upgrading}
           onClick={handleUpgrade}
           data-testid="tethered-apex-upgrade-button"
         >
-          {upgrading
-            ? "// SUBVERTING SYSTEM BIAS…"
-            : "[ UPGRADE TO TETHER APEX // MANIPULATE THE SYSTEM ]"}
+          {upgrading ? "PROCESSING…" : "UPGRADE TO TETHER APEX"}
         </button>
       ) : (
-        <div
-          style={{
-            marginTop: 22,
-            padding: 14,
-            border: "1px solid var(--system-warning-crimson)",
-            color: "var(--system-warning-crimson)",
-            textAlign: "center",
-            fontSize: 10,
-            letterSpacing: 2,
-            background: "#0a0202",
-          }}
-          data-testid="tethered-apex-active-banner"
-        >
-          // APEX DECRYPTION ACTIVE // ALL VECTOR SHIELDING PURGED
+        <div className="apex-active-banner" data-testid="tethered-apex-active-banner">
+          APEX ACTIVE — FULL ACCESS GRANTED
         </div>
       )}
 
       <button
-        className="tether-btn tether-btn-ghost"
-        style={{ marginTop: 14 }}
+        className="ghost-action"
         onClick={() => { reset(); navigate("/"); }}
         data-testid="tethered-terminate-button"
       >
-        [ TERMINATE SESSION // PURGE NODE ]
+        END SESSION
       </button>
 
       {showApexConfirm && (
         <Overlay
-          text="APEX PROTOCOL UNLOCKED. THE SYSTEM HAS GRANTED ACCESS TO DEEP PSYCHOLOGICAL VOLATILITY FORECASTING."
+          text="Apex access granted."
           variant="neutral"
           testId="tethered-apex-overlay"
         />

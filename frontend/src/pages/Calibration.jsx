@@ -6,31 +6,31 @@ import { useSession } from "@/context/SessionContext";
 const MODULES = [
   {
     id: "01",
-    title: "EMOTIONAL VOLATILITY DEFICIT",
-    prompt: "WHEN YOU REALIZE YOUR ASSIGNED ENCOUNTER IS MANIFESTING SIGNS OF EMOTIONAL SECESSION, WHAT IS YOUR CORRECTIVE DISPOSITION?",
-    alpha: "IMMEDIATE CONFRONTATION TO RESTORE DATA SYNC",
-    beta: "INTERNAL WITHDRAWAL TO CONSERVE ENERGETIC BANDWIDTH",
+    title: "EMOTIONAL RESPONSE",
+    prompt: "When someone you're close to begins to withdraw emotionally, what is your first response?",
+    alpha: "Address it directly and seek clarity.",
+    beta: "Give them space and observe.",
   },
   {
     id: "02",
-    title: "AUTONOMY SUBMISSION",
-    prompt: "WHICH SENSATION INDUCES ANXIETY IN YOUR INTERNAL SUBSTRUCTURE?",
-    alpha: "UNREGULATED ABSOLUTE FREEDOM WITH NO OVERSEEING LOGIC",
-    beta: "COMPULSORY MUTUAL RELIANCE ON AN UNPREDICTABLE BIOLOGICAL SOURCE",
+    title: "AUTONOMY",
+    prompt: "Which idea is more uncomfortable to you?",
+    alpha: "Total independence with no shared accountability.",
+    beta: "Deep mutual reliance on another person.",
   },
   {
     id: "03",
-    title: "COMPLIANCE THRESHOLD",
-    prompt: "THE SYSTEM DEMANDS THREE WEEKS OF ABSOLUTE VERBAL ABSTINENCE FROM YOU TO RE-CENTER YOUR APPOINTED NODE. RESOLVE YOUR PATH.",
-    alpha: "EXECUTE VERBAL LOCKDOWN IMMEDIATELY",
-    beta: "LOG AN ANOMALOUS GRIEVANCE AND ACCEPT SYSTEM REDUCTION",
+    title: "CONFLICT THRESHOLD",
+    prompt: "A partner asks for three weeks of silence to reset the relationship. You…",
+    alpha: "Accept and honor the silence.",
+    beta: "Reject the terms and renegotiate.",
   },
   {
     id: "04",
-    title: "TEMPORAL IMPERMANENCE REALIZATION",
-    prompt: "WHEN CONFRONTING AN OBJECTIVELY PERFECT ROMANTIC ARCHITECTURE THAT POSSESSES A FIXED PRE-DETERMINED SHUTDOWN DATE, YOU…",
-    alpha: "ACCELERATE COMPASSION TO EXHAUST VALUE EARLY",
-    beta: "METICULOUSLY METER EMOTION TO MINIMIZE EXPIRED DISRUPTION",
+    title: "TIME HORIZON",
+    prompt: "A relationship is excellent but has a known, fixed end date. You tend to…",
+    alpha: "Invest fully and accept the loss.",
+    beta: "Pace yourself to minimize disruption.",
   },
 ];
 
@@ -48,7 +48,6 @@ export default function Calibration() {
 
   const mod = MODULES[moduleIdx];
 
-  // Per-module countdown
   useEffect(() => {
     respondedRef.current = false;
     setSeconds(TIMER_SECONDS);
@@ -57,7 +56,7 @@ export default function Calibration() {
         if (s <= 1) {
           clearInterval(interval);
           if (!respondedRef.current) {
-            handleChoice(Math.random() < 0.5 ? "ALPHA" : "BETA", true);
+            handleChoice(Math.random() < 0.5 ? "ALPHA" : "BETA");
           }
           return 0;
         }
@@ -68,7 +67,7 @@ export default function Calibration() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moduleIdx]);
 
-  const handleChoice = (trajectory, auto = false) => {
+  const handleChoice = (trajectory) => {
     if (respondedRef.current) return;
     respondedRef.current = true;
     const newResp = [...responses, { module: mod.id, trajectory }];
@@ -90,76 +89,73 @@ export default function Calibration() {
         setTimeout(() => {
           setFinalizing(false);
           navigate("/hold");
-        }, 2400);
+        }, 2200);
       }
-    }, 1800);
+    }, 1600);
   };
 
   return (
     <Shell phase="CALIBRATION" sessionShort={sessionId?.slice(0, 6).toUpperCase()}>
-      <div style={{ marginTop: 18 }}>
-        <div className="system-mono-small">SYSTEM INTAKE // STAGE {3} OF 5</div>
-        <h1 className="system-title" style={{ marginTop: 8 }} data-testid="calibration-title">
-          PSYCHOLOGICAL CALIBRATION
-        </h1>
-        <div className="system-mono-small" style={{ marginTop: 8 }}>
-          MODULE {mod.id} OF 04 // {mod.title}
+      <div className="page-header">
+        <div className="page-stage">STAGE 03 / 05 — MODULE {mod.id} OF 04</div>
+        <h1 className="page-title" data-testid="calibration-title">{mod.title}</h1>
+      </div>
+
+      <div className="cal-meta">
+        <div className="cal-meta-row">
+          <span>RESPONSE WINDOW</span>
+          <span
+            className={`cal-meta-value ${seconds <= 3 ? "is-urgent" : ""}`}
+            data-testid="calibration-countdown"
+          >{String(seconds).padStart(2, "0")}s</span>
+        </div>
+        <div className="cal-meta-bar">
+          <div
+            className={`cal-meta-bar-fill ${seconds <= 3 ? "is-urgent" : ""}`}
+            style={{ width: `${(seconds / TIMER_SECONDS) * 100}%` }}
+          />
         </div>
       </div>
 
-      <div className={`cal-countdown ${seconds <= 3 ? "urgent" : ""}`} data-testid="calibration-countdown">
-        {String(seconds).padStart(2, "0")}
-      </div>
-      <div className="system-mono-small text-center" style={{ marginTop: -16, marginBottom: 18, fontSize: 9 }}>
-        AUTO-SUBMIT ON ZERO
+      <div className="cal-prompt" data-testid="calibration-prompt">
+        {mod.prompt}
       </div>
 
-      <div style={{
-        border: "1px solid var(--system-line)",
-        padding: 18,
-        background: "#060606",
-        marginBottom: 24,
-      }} data-testid="calibration-prompt">
-        <p className="system-body" style={{ color: "#e5e5e5", textTransform: "uppercase", letterSpacing: 1 }}>
-          {mod.prompt}
-        </p>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="cal-options">
         <button
-          className="tether-btn"
+          className="cal-option"
           onClick={() => handleChoice("ALPHA")}
           data-testid="calibration-alpha-button"
-          style={{ textAlign: "left", justifyContent: "flex-start", whiteSpace: "normal" }}
         >
-          [ TRAJECTORY ALPHA ] {mod.alpha}
+          <span className="cal-option-key">A</span>
+          <span className="cal-option-text">{mod.alpha}</span>
         </button>
         <button
-          className="tether-btn"
+          className="cal-option"
           onClick={() => handleChoice("BETA")}
           data-testid="calibration-beta-button"
-          style={{ textAlign: "left", justifyContent: "flex-start", whiteSpace: "normal" }}
         >
-          [ TRAJECTORY BETA ] {mod.beta}
+          <span className="cal-option-key">B</span>
+          <span className="cal-option-text">{mod.beta}</span>
         </button>
       </div>
 
       <div className="flex-grow" />
 
-      <div className="system-mono-small text-center" style={{ marginTop: 22, fontSize: 9, color: "#2a2a2a" }}>
-        {moduleIdx + 1} / {MODULES.length} MODULES COMPLETED
+      <div className="page-foot">
+        {moduleIdx + 1} / {MODULES.length} MODULES COMPLETE
       </div>
 
       {analyzing && (
         <Overlay
-          text="SYSTEM ANALYZING BEHAVIORAL TRAJECTORY…"
+          text="ANALYZING RESPONSE…"
           variant="neutral"
           testId="calibration-analyzing-overlay"
         />
       )}
       {finalizing && (
         <Overlay
-          text="RECORDING PSYCHE SIGNATURE… COMPILING MODEL CRITERIA."
+          text="COMPILING PROFILE…"
           variant="neutral"
           testId="calibration-finalizing-overlay"
         />

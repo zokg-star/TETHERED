@@ -5,6 +5,60 @@ import { useSession } from "@/context/SessionContext";
 
 const HOLD_REQUIRED_MS = 3000;
 
+// Lightweight haptic + audio "heartbeat" while holding the biometric pad.
+const useHeartbeat = () => {
+  const audioCtxRef = useRef(null);
+  const intervalRef = useRef(null);
+
+  const ensureCtx = () => {
+    if (!audioCtxRef.current) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtxRef.current = new AC();
+    }
+    return audioCtxRef.current;
+  };
+
+  const tick = (freq = 90, dur = 0.08, gain = 0.05) => {
+    const ctx = ensureCtx();
+    if (!ctx) return;
+    if (ctx.state === "suspended") ctx.resume();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + dur + 0.02);
+  };
+
+  const start = () => {
+    stop();
+    if (navigator.vibrate) navigator.vibrate(30);
+    // Heartbeat pair: thump-thump every ~900ms
+    const beat = () => {
+      tick(72, 0.09, 0.06);
+      setTimeout(() => tick(56, 0.10, 0.05), 140);
+      if (navigator.vibrate) navigator.vibrate([24, 90, 14]);
+    };
+    beat();
+    intervalRef.current = setInterval(beat, 900);
+  };
+
+  const stop = () => {
+    clearInterval(intervalRef.current);
+    intervalRef.current = null;
+    if (navigator.vibrate) navigator.vibrate(0);
+  };
+
+  useEffect(() => () => stop(), []);
+
+  return { start, stop };
+};
+
 export default function Sync() {
   const navigate = useNavigate();
   const { sessionId, match, synchronize } = useSession();
@@ -16,9 +70,12 @@ export default function Sync() {
   const [counterpartActive, setCounterpartActive] = useState(false);
   const pressTimerRef = useRef(null);
   const progressTimerRef = useRef(null);
+  const counterpartTimerRef = useRef(null);
+  const heartbeat = useHeartbeat();
 
   useEffect(() => () => {
     clearTimeout(pressTimerRef.current);
+    clearTimeout(counterpartTimerRef.current);
     clearInterval(progressTimerRef.current);
   }, []);
 
@@ -26,9 +83,9 @@ export default function Sync() {
     if (synced || syncing) return;
     setPressing(true);
     setDesync(false);
+    heartbeat.start();
 
-    // Mock: counterpart "joins" 600ms after we start, to give that "simultaneous" feel
-    setTimeout(() => setCounterpartActive(true), 600);
+    counterpartTimerRef.current = setTimeout(() => setCounterpartActive(true), 600);
 
     const startTs = Date.now();
     progressTimerRef.current = setInterval(() => {
@@ -38,6 +95,8 @@ export default function Sync() {
 
     pressTimerRef.current = setTimeout(async () => {
       clearInterval(progressTimerRef.current);
+      heartbeat.stop();
+      if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
       setHoldProgress(100);
       setSyncing(true);
       try {
@@ -46,71 +105,59 @@ export default function Sync() {
       setTimeout(() => {
         setSyncing(false);
         setSynced(true);
-        setTimeout(() => navigate("/tethered"), 1400);
-      }, 1200);
+        setTimeout(() => navigate("/tethered"), 1200);
+      }, 1100);
     }, HOLD_REQUIRED_MS);
   };
 
   const stop = () => {
     if (synced) return;
     clearTimeout(pressTimerRef.current);
+    clearTimeout(counterpartTimerRef.current);
     clearInterval(progressTimerRef.current);
+    heartbeat.stop();
     setPressing(false);
     setCounterpartActive(false);
     if (holdProgress > 8 && holdProgress < 100) {
       setDesync(true);
-      setTimeout(() => setDesync(false), 1500);
+      if (navigator.vibrate) navigator.vibrate([80, 30, 80, 30, 80]);
+      setTimeout(() => setDesync(false), 1400);
     }
     setHoldProgress(0);
   };
 
   return (
     <Shell phase="SYNC" sessionShort={sessionId?.slice(0, 6).toUpperCase()}>
-      <div style={{ marginTop: 18 }}>
-        <div className="system-mono-small">// STAGE 5 OF 5 // DUAL-PULSE SYNCHRONIZATION</div>
-        <h1 className="system-title" style={{ marginTop: 8 }} data-testid="sync-title">
-          THE SYNCHRONIZATION HUB
-        </h1>
-        <p className="system-body" style={{ marginTop: 14 }}>
-          SYNCHRONOUS COMPLIANCE DEMANDED. PHYSICAL CONNECTIONS CANNOT BE INITIATED UNILATERALLY.
-        </p>
-        <p className="system-alert" style={{ marginTop: 12 }}>
-          BOTH CITIZENS MUST MAINTAIN CONTACT AT THE EXACT SAME INSTANT.
+      <div className="page-header">
+        <div className="page-stage">STAGE 05 / 05</div>
+        <h1 className="page-title" data-testid="sync-title">SYNCHRONIZE</h1>
+        <p className="page-lede">
+          Both parties must register a simultaneous biometric signal to unlock the connection.
         </p>
       </div>
 
-      {/* Dual node header */}
-      <div style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginTop: 24,
-        border: "1px solid var(--system-line)",
-        background: "#060606",
-      }}>
-        <div style={{ flex: 1, padding: 14, borderRight: "1px solid var(--system-line)" }}>
-          <div className="system-mono-small" style={{ fontSize: 9 }}>NODE-ALPHA // YOU</div>
+      <div className="sync-nodes">
+        <div className="sync-node">
+          <div className="sync-node-label">YOU</div>
           <div
-            className={pressing ? "text-crimson" : "text-white"}
-            style={{ fontSize: 13, fontWeight: 800, marginTop: 6 }}
+            className={`sync-node-state ${pressing ? "is-active" : ""} ${synced ? "is-locked" : ""}`}
             data-testid="sync-alpha-status"
           >
-            {synced ? "LOCKED" : pressing ? "PULSE ACTIVE" : "AWAITING"}
+            {synced ? "LOCKED" : pressing ? "ACTIVE" : "WAITING"}
           </div>
         </div>
-        <div style={{ flex: 1, padding: 14 }}>
-          <div className="system-mono-small" style={{ fontSize: 9 }}>NODE-BETA // {match?.designation || "08-X"}</div>
+        <div className="sync-node-sep" />
+        <div className="sync-node">
+          <div className="sync-node-label">SUBJECT {match?.designation?.replace(/^NODE-ASSIGNEE:\s*/i, "") || "—"}</div>
           <div
-            className={counterpartActive ? "text-crimson" : "text-dim"}
-            style={{ fontSize: 13, fontWeight: 800, marginTop: 6 }}
+            className={`sync-node-state ${counterpartActive ? "is-active" : ""} ${synced ? "is-locked" : ""}`}
             data-testid="sync-beta-status"
           >
-            {synced ? "LOCKED" : counterpartActive ? "PULSE ACTIVE" : "WAIT"}
+            {synced ? "LOCKED" : counterpartActive ? "ACTIVE" : "WAITING"}
           </div>
         </div>
       </div>
 
-      {/* Biometric pad */}
       <div
         className={`biometric-pad ${pressing ? "pressing" : ""} ${synced ? "synced" : ""}`}
         onMouseDown={start}
@@ -126,48 +173,46 @@ export default function Sync() {
         <div className="thumb-print" />
       </div>
 
-      <div className="text-center system-mono-small" style={{ fontSize: 10, marginTop: -8 }}>
-        {synced
-          ? "// BIOMETRIC ALIGNMENT ACHIEVED"
-          : pressing
-            ? "HOLD STEADY // DO NOT RELEASE"
-            : "PLACE & HOLD THUMB FOR 3 SECONDS"}
+      <div className="sync-hint">
+        {synced ? "ALIGNMENT COMPLETE" : pressing ? "HOLD STEADY" : "PRESS & HOLD FOR 3 SECONDS"}
       </div>
 
-      {/* Hold progress meter */}
-      <div style={{ marginTop: 20 }}>
-        <div className="system-mono-small" style={{ display: "flex", justifyContent: "space-between" }}>
-          <span>SYNCHRONIZATION INTEGRITY</span>
+      <div className="thin-progress" style={{ marginTop: 18 }}>
+        <div className="thin-progress-meta">
+          <span>ALIGNMENT</span>
           <span data-testid="sync-progress-value">{Math.floor(holdProgress)}%</span>
         </div>
-        <div className="system-progress" style={{ marginTop: 6 }} data-testid="sync-progress-bar">
-          <div className="bar" style={{ width: `${holdProgress}%`, background: pressing ? "var(--system-warning-crimson)" : "#fff" }} />
+        <div className="thin-progress-bar" data-testid="sync-progress-bar">
+          <div
+            className={`thin-progress-fill ${pressing ? "is-active" : ""}`}
+            style={{ width: `${holdProgress}%` }}
+          />
         </div>
       </div>
 
       <div className="flex-grow" />
 
-      <div style={{ marginTop: 18, fontSize: 9, color: "#2a2a2a", textAlign: "center", letterSpacing: 2 }}>
-        SYSTEM STATE: {syncing ? "VERIFYING" : synced ? "SYNCHRONIZED" : "UNRESOLVED"}
+      <div className="page-foot">
+        STATE: {syncing ? "VERIFYING" : synced ? "SYNCHRONIZED" : "AWAITING"}
       </div>
 
       {desync && (
         <Overlay
-          text="COMPLIANCE BREAK DETECTED. BIOMETRIC DISCONNECT. THE SYSTEM WAITS."
+          text="Verification interrupted. Maintain contact to continue."
           variant="alert"
           testId="sync-desync-overlay"
         />
       )}
       {syncing && (
         <Overlay
-          text="THE SYSTEM DETECTS FLESH VOLTAGE. ANALYZING MATCH SYNC ALIGNMENT…"
+          text="Verifying alignment…"
           variant="neutral"
           testId="sync-verifying-overlay"
         />
       )}
       {synced && (
         <Overlay
-          text="BIOMETRIC ALIGNMENT ACHIEVED. RELATIONSHIP EXPIRATION SEQUENCE UNSEALED."
+          text="Alignment confirmed. Connection unlocked."
           variant="neutral"
           testId="sync-success-overlay"
         />

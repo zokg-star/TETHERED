@@ -8,27 +8,35 @@ export default function Identity() {
   const { sessionId, update } = useSession();
   const [name, setName] = useState("");
   const [civil, setCivil] = useState("");
-  const [locGranted, setLocGranted] = useState(false);
-  const [locError, setLocError] = useState("");
+  const [locConfirmed, setLocConfirmed] = useState(false);
+  const [locNote, setLocNote] = useState("");
   const [scanning, setScanning] = useState(false);
 
+  // Soft location confirm: tries browser geolocation but always allows progress.
+  // Real GPS gating happens later in the verified-date flow (post-MVP).
   const handleLocation = () => {
-    setLocError("");
+    if (locConfirmed) return;
+    setLocNote("");
     if (!("geolocation" in navigator)) {
-      setLocError("LOCATION SERVICES UNAVAILABLE.");
+      setLocConfirmed(true);
+      setLocNote("LOCATION SERVICES UNAVAILABLE — CONTINUING.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      () => { setLocGranted(true); },
       () => {
-        setLocError("LOCATION ACCESS DENIED.");
-        setLocGranted(false);
+        setLocConfirmed(true);
+        setLocNote("");
       },
-      { timeout: 8000 }
+      () => {
+        // User denied — still allow progression for the demo
+        setLocConfirmed(true);
+        setLocNote("LOCATION NOT SHARED — CONTINUING.");
+      },
+      { timeout: 6000 }
     );
   };
 
-  const canValidate = name.trim().length >= 2 && civil.trim().length >= 3 && locGranted;
+  const canValidate = name.trim().length >= 2 && civil.trim().length >= 3 && locConfirmed;
 
   const handleValidate = async () => {
     if (!canValidate || !sessionId) return;
@@ -42,71 +50,69 @@ export default function Identity() {
     setTimeout(() => {
       setScanning(false);
       navigate("/calibration");
-    }, 2200);
+    }, 1800);
   };
 
   return (
     <Shell phase="IDENTITY" sessionShort={sessionId?.slice(0, 6).toUpperCase()}>
-      <div style={{ marginTop: 22 }}>
-        <div className="system-mono-small">// STAGE 2 OF 5</div>
-        <h1 className="system-title" style={{ marginTop: 10 }} data-testid="identity-title">
-          IDENTITY INTAKE
-        </h1>
-        <p className="system-body" style={{ marginTop: 14 }}>
-          IDENTITY VERIFICATION IS REQUIRED. PROVIDE THE REQUESTED CREDENTIALS TO CONTINUE.
+      <div className="page-header">
+        <div className="page-stage">STAGE 02 / 05</div>
+        <h1 className="page-title" data-testid="identity-title">IDENTITY</h1>
+        <p className="page-lede">
+          Verification is required before assignment. Provide your credentials to continue.
         </p>
       </div>
 
-      <div style={{ marginTop: 26 }}>
-        <label className="system-mono-small">FULL NAME</label>
-        <input
-          type="text"
-          className="tether-input"
-          style={{ marginTop: 8 }}
-          placeholder="ENTER FULL NAME"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          data-testid="identity-input-name"
-        />
+      <div className="form-stack">
+        <div className="field">
+          <label className="field-label">FULL NAME</label>
+          <input
+            type="text"
+            className="field-input"
+            placeholder="Enter full name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            data-testid="identity-input-name"
+          />
+        </div>
 
-        <label className="system-mono-small" style={{ marginTop: 14, display: "block" }}>
-          GOVERNMENT ID NUMBER
-        </label>
-        <input
-          type="text"
-          className="tether-input"
-          style={{ marginTop: 8 }}
-          placeholder="ID / PASSPORT NUMBER"
-          value={civil}
-          onChange={(e) => setCivil(e.target.value)}
-          data-testid="identity-input-civil"
-        />
+        <div className="field">
+          <label className="field-label">GOVERNMENT ID</label>
+          <input
+            type="text"
+            className="field-input"
+            placeholder="ID or passport number"
+            value={civil}
+            onChange={(e) => setCivil(e.target.value)}
+            data-testid="identity-input-civil"
+          />
+        </div>
 
-        <button
-          className={`tether-btn ${locGranted ? "" : ""}`}
-          style={{ marginTop: 16, borderColor: locGranted ? "#fff" : undefined }}
-          onClick={handleLocation}
-          data-testid="identity-location-button"
-        >
-          {locGranted ? "[ ✓ LOCATION CONFIRMED ]" : "[ ENABLE LOCATION ]"}
-        </button>
-
-        {locError && (
-          <div className="system-alert" style={{ marginTop: 12 }} data-testid="identity-location-error">
-            {locError}
-          </div>
-        )}
+        <div className="field">
+          <label className="field-label">LOCATION ACCESS</label>
+          <button
+            className={`soft-action ${locConfirmed ? "is-confirmed" : ""}`}
+            onClick={handleLocation}
+            data-testid="identity-location-button"
+          >
+            <span className="soft-action-dot" />
+            <span>{locConfirmed ? "LOCATION CONFIRMED" : "ENABLE LOCATION"}</span>
+          </button>
+          {locNote && (
+            <div className="field-note" data-testid="identity-location-error">{locNote}</div>
+          )}
+        </div>
       </div>
 
       <div className="flex-grow" />
 
       <button
-        className="tether-btn"
+        className="primary-action"
         disabled={!canValidate || scanning}
         onClick={handleValidate}
         data-testid="identity-validate-button"
       >
-        {scanning ? "// VERIFYING…" : "[ VERIFY IDENTITY ]"}
+        {scanning ? "VERIFYING…" : "CONTINUE"}
       </button>
 
       {scanning && <Overlay text="VERIFYING IDENTITY…" variant="neutral" testId="identity-scanning-overlay" />}

@@ -6,22 +6,22 @@ import { useSession } from "@/context/SessionContext";
 const HOLD_DURATION_MS = 12000;
 
 const LOG_LINES = [
-  "[INIT] MAINFRAME HANDSHAKE // CHANNEL 0x88B ESTABLISHED",
-  "[OK]  PSYCHE SIGNATURE INGESTED // VECTORS 0x04 LOCKED",
-  "[..]  QUERYING SECTOR ASSIGNEES // BAND 0x12",
-  "[OK]  COMPLIANCE INDEX CROSS-REFERENCE COMPLETE",
-  "[..]  EVALUATING EMOTIONAL VOLATILITY DEFICIT",
-  "[OK]  PROFILE CLASS ASSIGNED // NODE-CLASS-3",
-  "[..]  PURGING NON-COMPLIANT CANDIDATES // PASS 1",
-  "[..]  PURGING NON-COMPLIANT CANDIDATES // PASS 2",
-  "[OK]  CANDIDATE POOL NARROWED TO 0x07",
-  "[..]  EXECUTING TEMPORAL ARCHITECTURE FORECAST",
-  "[OK]  ATTACHMENT RESONANCE COEFFICIENT: 0.91",
-  "[..]  ENCRYPTING CIVIL LEDGER OVERLAY",
-  "[!!]  ANOMALY DETECTED // VOLATILITY DELTA 0.04 // RESOLVED",
-  "[..]  FINALIZING TETHER ROW // LOCKING NODE-ALPHA",
-  "[OK]  STRUCTURAL OPTIMIZATION ASSIGNMENT CONFIRMED",
-  "[OK]  COUNTERPART ALLOCATED // AWAITING SYNCHRONIZATION",
+  "INIT  — handshake established",
+  "OK    — profile ingested",
+  "RUN   — sector candidates: 4,812",
+  "OK    — compliance index referenced",
+  "RUN   — response vectors analyzed",
+  "OK    — profile class assigned",
+  "RUN   — narrowing candidate pool",
+  "RUN   — second-pass elimination",
+  "OK    — pool reduced to 7",
+  "RUN   — temporal forecast",
+  "OK    — resonance coefficient: 0.91",
+  "RUN   — encrypting record",
+  "OK    — anomaly check passed",
+  "RUN   — finalizing assignment",
+  "OK    — assignment confirmed",
+  "OK    — awaiting synchronization",
 ];
 
 export default function Hold() {
@@ -68,52 +68,45 @@ export default function Hold() {
 
   return (
     <Shell phase="HOLD" sessionShort={sessionId?.slice(0, 6).toUpperCase()}>
-      <div style={{ marginTop: 18 }}>
-        <div className="system-mono-small">// STAGE 4 OF 5 // THE HOLD</div>
-        <h1 className="system-title" style={{ marginTop: 8 }} data-testid="hold-title">
-          ALGORITHMIC CALCULATION
-        </h1>
-        <p className="system-body" style={{ marginTop: 14 }}>
-          THE SYSTEM IS EVALUATING YOUR PSYCHOLOGICAL MATRIX AGAINST DISPOSITION
-          RECORDS IN YOUR SECTOR CODES.
-        </p>
-        <p className="system-alert" style={{ marginTop: 14 }}>
-          ISOLATION PROTOCOL ACTIVE. DO NOT CLOSE THIS NODE. DELAY EQUALS COMPLIANCE.
+      <div className="page-header">
+        <div className="page-stage">STAGE 04 / 05</div>
+        <h1 className="page-title" data-testid="hold-title">ASSIGNMENT</h1>
+        <p className="page-lede">
+          Matching your profile against available candidates. This will take a moment.
         </p>
       </div>
 
-      <div className="terminal-log" data-testid="hold-terminal-log">
-        {visibleLines.map((line, i) => (
-          <div
-            key={i}
-            className={`line ${line.startsWith("[!!]") ? "crimson" : line.startsWith("[OK]") ? "bright" : ""}`}
-          >
-            {line}
-          </div>
-        ))}
-        <div className="line" style={{ color: "#FFFFFF" }}>
-          {!statusReady ? "█" : "[OK]  ENTER ALIGNMENT RECOURSE NOW"}
-        </div>
+      <div className="terminal" data-testid="hold-terminal-log">
+        {visibleLines.map((line, i) => {
+          const isOk = line.startsWith("OK");
+          return (
+            <div key={i} className={`terminal-line ${isOk ? "is-ok" : ""}`}>
+              <span className="terminal-tick">·</span>
+              <span>{line}</span>
+            </div>
+          );
+        })}
+        {!statusReady && <div className="terminal-cursor" aria-hidden="true" />}
       </div>
 
-      <div>
-        <div className="system-mono-small" style={{ display: "flex", justifyContent: "space-between" }}>
-          <span>MAINFRAME PROGRESS</span>
+      <div className="thin-progress">
+        <div className="thin-progress-meta">
+          <span>PROGRESS</span>
           <span data-testid="hold-progress-value">{Math.floor(progress)}%</span>
         </div>
-        <div className="system-progress" style={{ marginTop: 8 }} data-testid="hold-progress-bar">
-          <div className="bar" style={{ width: `${progress}%` }} />
+        <div className="thin-progress-bar" data-testid="hold-progress-bar">
+          <div className="thin-progress-fill" style={{ width: `${progress}%` }} />
         </div>
       </div>
 
       <button
-        className="tether-btn"
-        style={{ marginTop: 24 }}
+        className="primary-action"
+        style={{ marginTop: 22 }}
         disabled={!statusReady}
         onClick={() => navigate("/sync")}
         data-testid="hold-check-status-button"
       >
-        {statusReady ? "[ COMPATIBILITY ALLOCATION LOCATED // ENTER RECOURSE ]" : "[ CHECK SYSTEM STATUS ]"}
+        {statusReady ? "VIEW ASSIGNMENT" : "CHECK STATUS"}
       </button>
     </Shell>
   );
