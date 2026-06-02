@@ -477,7 +477,7 @@ MOCK_MATCHES = [
     {
         "designation": "08-X", "name": "Subject 08-X",
         "compatibility_index": 91.4, "stability_index": "MODERATE", "risk_level": "MODERATE",
-        "age": 29, "distance_km": 4,
+        "age": 29, "distance_mi": 3,
         "photos": [
             "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80",
             "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=600&q=80",
@@ -494,7 +494,7 @@ MOCK_MATCHES = [
     {
         "designation": "12-R", "name": "Subject 12-R",
         "compatibility_index": 87.2, "stability_index": "STABLE", "risk_level": "LOW",
-        "age": 27, "distance_km": 11,
+        "age": 27, "distance_mi": 7,
         "photos": [
             "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=600&q=80",
             "https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=600&q=80",
@@ -510,7 +510,7 @@ MOCK_MATCHES = [
     {
         "designation": "03-K", "name": "Subject 03-K",
         "compatibility_index": 94.7, "stability_index": "OPTIMAL", "risk_level": "LOW",
-        "age": 31, "distance_km": 2,
+        "age": 31, "distance_mi": 1,
         "photos": [
             "https://images.unsplash.com/photo-1500917293891-ef795e70e1f6?w=600&q=80",
             "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&q=80",
@@ -527,7 +527,7 @@ MOCK_MATCHES = [
     {
         "designation": "21-M", "name": "Subject 21-M",
         "compatibility_index": 83.1, "stability_index": "STABLE", "risk_level": "MODERATE",
-        "age": 26, "distance_km": 8,
+        "age": 26, "distance_mi": 5,
         "photos": [
             "https://images.unsplash.com/photo-1521119989659-a83eee488004?w=600&q=80",
             "https://images.unsplash.com/photo-1496440737103-cd596325d314?w=600&q=80",
@@ -543,7 +543,7 @@ MOCK_MATCHES = [
     {
         "designation": "47-V", "name": "Subject 47-V",
         "compatibility_index": 79.4, "stability_index": "MODERATE", "risk_level": "LOW",
-        "age": 30, "distance_km": 14,
+        "age": 30, "distance_mi": 9,
         "photos": [
             "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&q=80",
             "https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=600&q=80",
@@ -559,7 +559,7 @@ MOCK_MATCHES = [
     {
         "designation": "06-A", "name": "Subject 06-A",
         "compatibility_index": 76.0, "stability_index": "MODERATE", "risk_level": "MODERATE",
-        "age": 28, "distance_km": 19,
+        "age": 28, "distance_mi": 12,
         "photos": [
             "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&q=80",
             "https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=600&q=80",
@@ -611,7 +611,7 @@ async def freedom_candidates(user: dict = Depends(get_current_user)):
             "designation": m["designation"],
             "compatibility_index": m["compatibility_index"],
             "age": m["age"],
-            "distance_km": m["distance_km"],
+            "distance_mi": m["distance_mi"],
             "stability_index": m["stability_index"],
             "photo": m.get("photos", [None])[0],
             "is_unlocked": is_apex,
@@ -700,6 +700,188 @@ async def upgrade_apex(user: dict = Depends(get_current_user)):
     # Simulated payment — replace with real Stripe later
     await db.users.update_one({"_id": ObjectId(user["id"])}, {"$set": {"is_apex_tier": True}})
     return {"ok": True, "is_apex_tier": True}
+
+
+# ============== DATE SCHEDULING + GPS + EVALUATION ==============
+DATE_REQUIRED_MINUTES = 60
+COUNTERPART_ARRIVAL_DELAY_SEC = 60
+
+@api.post("/date/propose")
+async def propose_date(payload: dict, user: dict = Depends(get_current_user)):
+    """User proposes 2-3 time slots; mock counterpart auto-accepts one."""
+    if not user.get("assigned_match_id"):
+        raise HTTPException(status_code=400, detail="No match to schedule with")
+    # invalidate prior active date
+    await db.dates.update_many(
+        {"user_id": user["id"], "status": {"$in": ["PROPOSED", "SCHEDULED", "IN_PROGRESS"]}},
+        {"$set": {"status": "CANCELLED"}},
+    )
+    slots = payload.get("slots", [])
+    if not (2 <= len(slots) <= 3):
+        raise HTTPException(status_code=400, detail="Provide 2 or 3 time slots")
+    confirmed = random.choice(slots)
+    date_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": date_id,
+        "user_id": user["id"],
+        "match_id": user["assigned_match_id"],
+        "status": "SCHEDULED",  # match auto-accepts in this demo
+        "proposed_slots": slots,
+        "confirmed_slot": confirmed,
+        "user_arrived_at": None,
+        "match_arrived_at": None,
+        "started_at": None,
+        "ended_at": None,
+        "required_minutes": DATE_REQUIRED_MINUTES,
+        "evaluations": {},
+        "verdict": None,
+        "created_at": now,
+    }
+    await db.dates.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/date/current")
+async def current_date(user: dict = Depends(get_current_user)):
+    d = await db.dates.find_one(
+        {"user_id": user["id"], "status": {"$in": ["PROPOSED", "SCHEDULED", "IN_PROGRESS", "AWAITING_EVAL"]}},
+        {"_id": 0}, sort=[("created_at", -1)],
+    )
+    if not d:
+        return {"date": None}
+    # Auto-progress: if user arrived & enough time has passed, mark counterpart arrived
+    if d.get("user_arrived_at") and not d.get("match_arrived_at"):
+        arrived = datetime.fromisoformat(d["user_arrived_at"])
+        if (datetime.now(timezone.utc) - arrived).total_seconds() >= COUNTERPART_ARRIVAL_DELAY_SEC:
+            started = datetime.now(timezone.utc).isoformat()
+            await db.dates.update_one(
+                {"id": d["id"]},
+                {"$set": {"match_arrived_at": started, "started_at": started, "status": "IN_PROGRESS"}},
+            )
+            d["match_arrived_at"] = started
+            d["started_at"] = started
+            d["status"] = "IN_PROGRESS"
+    return {"date": d}
+
+
+@api.post("/date/checkin")
+async def date_checkin(user: dict = Depends(get_current_user)):
+    d = await db.dates.find_one(
+        {"user_id": user["id"], "status": "SCHEDULED"},
+        sort=[("created_at", -1)],
+    )
+    if not d:
+        raise HTTPException(status_code=404, detail="No scheduled date to check into")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.dates.update_one({"id": d["id"]}, {"$set": {"user_arrived_at": now}})
+    return {"ok": True, "user_arrived_at": now,
+            "match_eta_seconds": COUNTERPART_ARRIVAL_DELAY_SEC}
+
+
+@api.post("/date/end")
+async def end_date(user: dict = Depends(get_current_user)):
+    d = await db.dates.find_one(
+        {"user_id": user["id"], "status": "IN_PROGRESS"},
+        sort=[("created_at", -1)],
+    )
+    if not d:
+        raise HTTPException(status_code=404, detail="No active date")
+    started = datetime.fromisoformat(d["started_at"])
+    elapsed_min = (datetime.now(timezone.utc) - started).total_seconds() / 60
+    met_window = elapsed_min >= DATE_REQUIRED_MINUTES
+    new_status = "AWAITING_EVAL" if met_window else "FAILED"
+    update = {
+        "ended_at": datetime.now(timezone.utc).isoformat(),
+        "status": new_status,
+        "minutes_logged": round(elapsed_min, 1),
+    }
+    await db.dates.update_one({"id": d["id"]}, {"$set": update})
+    if not met_window:
+        # Penalize compliance
+        await db.users.update_one(
+            {"_id": ObjectId(user["id"])},
+            {"$inc": {"compliance_index": -8}},
+        )
+    return {"ok": True, "status": new_status, "minutes_logged": update["minutes_logged"]}
+
+
+@api.post("/date/evaluate")
+async def evaluate_date(payload: dict, user: dict = Depends(get_current_user)):
+    d = await db.dates.find_one(
+        {"user_id": user["id"], "status": "AWAITING_EVAL"},
+        sort=[("created_at", -1)],
+    )
+    if not d:
+        raise HTTPException(status_code=404, detail="No date awaiting evaluation")
+    ratings = {
+        "emotional_connection": int(payload.get("emotional_connection", 0)),
+        "trust": int(payload.get("trust", 0)),
+        "comfort": int(payload.get("comfort", 0)),
+        "interest": int(payload.get("interest", 0)),
+        "reflection": (payload.get("reflection") or "").strip()[:500],
+    }
+    # Mock counterpart eval
+    match_ratings = {
+        "emotional_connection": random.randint(3, 5),
+        "trust": random.randint(3, 5),
+        "comfort": random.randint(3, 5),
+        "interest": random.randint(3, 5),
+    }
+    avg_user = sum(ratings[k] for k in ["emotional_connection", "trust", "comfort", "interest"]) / 4
+    avg_match = sum(match_ratings.values()) / 4
+    avg = (avg_user + avg_match) / 2
+    verdict = "VALIDATED CONNECTION" if avg >= 3.5 else "TERMINATED"
+    await db.dates.update_one(
+        {"id": d["id"]},
+        {"$set": {
+            "evaluations.user": ratings,
+            "evaluations.match": match_ratings,
+            "verdict": verdict,
+            "status": "COMPLETED",
+        }},
+    )
+    # Update compliance positively if validated
+    if verdict == "VALIDATED CONNECTION":
+        await db.users.update_one(
+            {"_id": ObjectId(user["id"])},
+            {"$inc": {"compliance_index": 4}},
+        )
+    return {"ok": True, "verdict": verdict, "avg_score": round(avg, 2)}
+
+
+@api.get("/date/guidance")
+async def date_guidance(user: dict = Depends(get_current_user)):
+    """LLM-generated pre-date or in-date guidance tip."""
+    if not EMERGENT_LLM_KEY:
+        return {"tip": "Confirm meeting time and place. Arrive early."}
+    match_doc = await db.matches.find_one({"id": user.get("assigned_match_id")}, {"_id": 0}) if user.get("assigned_match_id") else None
+    d = await db.dates.find_one(
+        {"user_id": user["id"], "status": {"$in": ["SCHEDULED", "IN_PROGRESS"]}},
+        sort=[("created_at", -1)],
+    )
+    if not match_doc or not d:
+        return {"tip": "No active date."}
+    state = d["status"]
+    prompt = (
+        f"Generate ONE short, specific pre-date or in-date tip (1-2 sentences max) for the user. "
+        f"Cold System tone. No emojis. Reference one detail from the match's profile.\n\n"
+        f"Match: {match_doc.get('name')} · likes {', '.join(match_doc.get('likes', [])[:3])} · dislikes {', '.join(match_doc.get('dislikes', [])[:2])} · {match_doc.get('system_note')}\n"
+        f"User name: {user.get('name')}\n"
+        f"Date state: {state}\n"
+        f"Confirmed slot: {d.get('confirmed_slot')}\n"
+        f"Return only the tip text."
+    )
+    try:
+        tip = await llm_chat(
+            session_id=f"dateguide-{user['id']}-{d['id']}-{state}",
+            system_message=SYSTEM_PERSONA,
+            user_text=prompt,
+        )
+        return {"tip": tip.strip().strip('"')}
+    except Exception:
+        return {"tip": "Be present. Ask open-ended questions about her week."}
 
 
 # ============== AI CHAT WITH "THE SYSTEM" ==============

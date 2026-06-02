@@ -2316,3 +2316,185 @@ button { cursor: pointer; font-family: inherit; }
   color: var(--fg-4);
   cursor: not-allowed;
 }
+
+/* ======================================================
+   DATE SCHEDULING + LIVE + EVAL
+====================================================== */
+.date-card {
+  border: 1px solid var(--hairline-strong);
+  padding: 18px;
+  background: var(--bg-elev);
+  margin: 8px 0 22px;
+}
+.date-card-tag {
+  display: inline-block;
+  font-size: 9px;
+  letter-spacing: 4px;
+  color: var(--crimson);
+  border: 1px solid var(--crimson);
+  padding: 4px 10px;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+}
+.date-card-tag.is-ok { color: #fff; border-color: #fff; }
+.date-card-tag.is-live {
+  color: #fff; border-color: #fff;
+  background: var(--crimson);
+  animation: pulse-fast 1.4s ease-in-out infinite;
+}
+.date-card-tag.is-bad { color: var(--crimson); border-color: var(--crimson); }
+.date-card-title {
+  font-size: 15px;
+  letter-spacing: 2px;
+  font-weight: 500;
+  color: var(--fg);
+  text-transform: uppercase;
+}
+.date-card-meta {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--fg-3);
+  margin-top: 6px;
+  text-transform: uppercase;
+}
+.date-card-text {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--fg-2);
+  margin-top: 10px;
+  text-transform: none;
+  letter-spacing: 0.3px;
+}
+
+.date-slots { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.date-slot-row { display: flex; align-items: center; gap: 12px; }
+.date-slot-num {
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--fg-3);
+  width: 56px;
+  text-transform: uppercase;
+}
+.date-slot-input {
+  flex: 1;
+  background: #0a0a0a;
+  border: 1px solid var(--hairline-strong);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 10px 12px;
+  letter-spacing: 0.5px;
+  outline: none;
+  border-radius: 0;
+  color-scheme: dark;
+}
+.date-slot-input:focus { border-color: var(--fg); }
+
+.date-checklist { margin-top: 14px; }
+.checklist {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.checklist li {
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  color: var(--fg-2);
+  line-height: 1.7;
+  text-transform: none;
+}
+
+.date-tip {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 2px solid #fff;
+  background: rgba(255,255,255,0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.date-tip-tag {
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--fg-3);
+  text-transform: uppercase;
+}
+.date-tip-text {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--fg);
+  text-transform: none;
+}
+
+.date-presence {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  background: rgba(0,0,0,0.4);
+}
+.date-presence-node {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--fg-3);
+  text-transform: uppercase;
+}
+.date-presence-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--fg-4);
+  flex-shrink: 0;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.date-presence-node.is-here { color: var(--fg); }
+.date-presence-node.is-here .date-presence-dot {
+  background: var(--crimson);
+  box-shadow: 0 0 12px var(--crimson);
+  animation: pulse-breathe 2s ease-in-out infinite;
+}
+.date-eta {
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--crimson);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.rate-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.rate-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.rate-label {
+  font-size: 10.5px;
+  letter-spacing: 2px;
+  color: var(--fg-2);
+  text-transform: uppercase;
+  flex: 1;
+}
+.rate-dots { display: flex; gap: 8px; }
+.rate-dot {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline-strong);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.rate-dot.is-on {
+  background: var(--fg);
+  border-color: var(--fg);
+  box-shadow: 0 0 10px rgba(255,255,255,0.5);
+}

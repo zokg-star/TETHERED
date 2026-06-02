@@ -8,7 +8,56 @@ Mobile-first dystopian dating web app (Black Mirror aesthetic). One match at a t
 - **Frontend**: React 19 + react-router-dom 7 + framer-motion fade transitions. JetBrains Mono / Courier monospace. Dark theme with hairline borders and CRT scanline.
 - **Collections**: `users`, `matches`, `calibration_answers`, `chat_messages`.
 
-## Implementation Status (Feb 2026 — Iteration 5: v3 COMPLETE)
+## Implementation Status (Feb 2026 — Iteration 6: v3.1)
+
+### What's new in this iteration
+- **Distance unit**: `distance_km` → `distance_mi` across backend MOCK_MATCHES, freedom/match endpoints, and all frontend renders (Match tab, APEX tab, near-you teasers)
+- **Media rights clause**: Section 14 added to splash Terms sheet — perpetual worldwide license to use likeness, biometric, calibration, chat, photos, and social-graph data in motion pictures, TV series, documentary, streaming, books, with right to license/sell to third parties (Netflix-style)
+- **Socials hint**: Profile tab — explainer line above social-signal list: "Connecting your accounts helps the System learn more about you — your taste, rhythms, and patterns. Better data, better matches."
+- **DATE SCHEDULING + SYSTEM GUIDANCE** (the meaty new feature):
+  - Once a match is assigned, Match tab shows a "Schedule a meeting within 72 hours" directive
+  - User proposes 3 time slots + location → mocked match auto-accepts one
+  - Scheduled state: pre-date countdown + checklist + Claude-generated SYSTEM TIP referencing the match's profile (e.g. "Subject 03-K exhibits low tolerance for ambiguity. Confirm exact arrival time twenty minutes before.")
+  - "I'M HERE" check-in (enabled 30 min before slot) → user_arrived_at set
+  - Counterpart "arrives" 60s later (mocked) → 60-min interaction window timer begins
+  - End-date button → if window met → evaluation form; if short → status=FAILED + compliance penalty (-8)
+  - Evaluation form: 4 ratings (emotional/trust/comfort/interest) + reflection → mocked counterpart eval + Claude-free verdict: VALIDATED CONNECTION (+4 compliance) or TERMINATED
+- **Onboarding resume**: RouteByPhase already handles this (user resumes at the page matching their `phase`)
+
+### Backend endpoints added in v3.1
+- `POST /api/date/propose` — propose 3 slots, mocked match auto-confirms one
+- `GET /api/date/current` — fetches user's active date; auto-progresses to IN_PROGRESS after counterpart "arrives"
+- `POST /api/date/checkin` — user's GPS arrival
+- `POST /api/date/end` — ends date; computes if 60-min window met
+- `POST /api/date/evaluate` — submits ratings, generates verdict
+- `GET /api/date/guidance` — Claude-generated pre/in-date tip
+
+### Verified
+- All v3 endpoints still pass (26/26 backend tests from iter 5)
+- New date flow tested end-to-end via curl: propose → schedule → guidance LLM response
+- UI smoke-tested: Match tab shows date card (DATE LOCKED · SUN, FEB 15, 7:00 PM · CAFE), distance in miles, 4-tab bottom nav intact
+
+## Backlog / Next Steps (P0 → P2) — deferred from this iter
+
+### P0 — explicitly deferred (need keys / large scope)
+- Real Stripe billing for APEX (test key exists in pod env — straightforward swap-in)
+- Real face-match API (AWS Rekognition / Face++) — needs API key from user
+- Real OAuth for socials — needs platform developer credentials
+- Real two-user pairing via websockets — currently mocked
+- Server-side refactor (server.py is now ~1080 lines)
+
+### P1
+- Pre-date confirmation notification (4h prior reminder)
+- "Confirm meeting place" button that locks the location
+- Post-date free-form chat between the two users (currently no in-app messaging)
+- Real second-cycle scheduling after a VALIDATED CONNECTION
+
+### P2
+- Compliance score visualization & history
+- Subject presence indicator (online/idle)
+- Push notifications using the 20-event `system_notifications` JSON
+
+## Files
 
 ### Onboarding flow (sequential, gated by `user.phase`)
 1. `/` Splash — HOLD-TO-BEGIN orb (1.4s hold)

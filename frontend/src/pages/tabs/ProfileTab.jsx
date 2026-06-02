@@ -95,7 +95,10 @@ export default function ProfileTab() {
       </div>
 
       {/* Socials */}
-      <div className="dossier-section-label" style={{ marginTop: 26, marginBottom: 10 }}>SOCIAL SIGNALS</div>
+      <div className="dossier-section-label" style={{ marginTop: 26, marginBottom: 6 }}>SOCIAL SIGNALS</div>
+      <p className="page-lede" style={{ marginTop: 0, marginBottom: 12, fontSize: 12 }}>
+        Connecting your accounts helps the System learn more about you — your taste, rhythms, and patterns. Better data, better matches.
+      </p>
       <div className="social-list">
         {SOCIALS.map(s => {
           const c = connections[s.id];

@@ -111,7 +111,22 @@ export default function Mandate() {
               <p>Tether provides a single, system-assigned connection at a time. Browsing, swiping, and unilateral selection are not available unless you upgrade to Apex.</p>
               <p>By proceeding, you consent to the structural determination of your assigned counterpart and the collection of behavioral, biometric, locational, and social-graph data required to operate the service.</p>
               <p>Compliance is monitored. Non-completion of assigned interaction windows may result in temporary suspension.</p>
-              <p className="splash-sheet-dim">v2.0 // SYSTEM DESIGNATION 88-B</p>
+              <p>
+                <strong>Section 14 — Media &amp; Likeness.</strong> The Tether Cooperative reserves the perpetual, worldwide,
+                royalty-free, sublicensable, and transferable right to use, reproduce, distribute, modify, and create
+                derivative works of any User Content (including but not limited to photographs, biometric scans,
+                psychological calibration responses, chat transcripts, gameplay results, social-graph data, location
+                records, and the user's name, voice, and likeness) for any purpose, including without limitation
+                editorial, promotional, commercial, educational, journalistic, archival, fictional, and dramatic
+                adaptations across any media now known or hereafter devised — including motion pictures, episodic
+                television series, streaming productions, documentary works, audio programs, and printed publications.
+                User irrevocably grants the Cooperative the right to license, assign, sublicense, or sell any and all
+                such rights, in whole or in part, to third parties (including but not limited to streaming platforms,
+                production studios, publishers, and academic institutions) without further notice, consent, attribution,
+                or compensation. User waives any moral rights, rights of publicity, and rights of privacy in connection
+                with such uses to the maximum extent permitted by applicable law.
+              </p>
+              <p className="splash-sheet-dim">v3.1 // SYSTEM DESIGNATION 88-B</p>
             </div>
           </div>
         </div>

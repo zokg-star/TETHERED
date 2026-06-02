@@ -55,6 +55,14 @@ export const api = {
   gameScore: (game, score) => client.post("/onboarding/game-score", { game, score }).then(r => r.data),
   proactive: () => client.post("/system/proactive").then(r => r.data),
 
+  // Date scheduling + GPS + evaluation
+  proposeDate: (slots) => client.post("/date/propose", { slots }).then(r => r.data),
+  currentDate: () => client.get("/date/current").then(r => r.data),
+  checkinDate: () => client.post("/date/checkin").then(r => r.data),
+  endDate: () => client.post("/date/end").then(r => r.data),
+  evaluateDate: (payload) => client.post("/date/evaluate", payload).then(r => r.data),
+  dateGuidance: () => client.get("/date/guidance").then(r => r.data),
+
   // Social
   socialConnect: (platform) =>
     client.post("/social/connect", { platform }).then(r => r.data),

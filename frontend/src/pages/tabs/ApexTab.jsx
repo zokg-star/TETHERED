@@ -89,7 +89,7 @@ export default function ApexTab() {
               </div>
               <div className="candidate-row">
                 <span>{c.age}y</span>
-                <span>{c.distance_km} km</span>
+                <span>{c.distance_mi} mi</span>
                 <span className="candidate-score">{c.compatibility_index}%</span>
               </div>
               {c.is_unlocked && (
