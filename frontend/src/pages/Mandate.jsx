@@ -1,79 +1,130 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Shell } from "@/components/Shell";
 import { useSession } from "@/context/SessionContext";
+
+const HOLD_MS = 1400;
 
 export default function Mandate() {
   const navigate = useNavigate();
   const { initialize } = useSession();
-  const [accepted, setAccepted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [completing, setCompleting] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const holdTimerRef = useRef(null);
+  const progressTimerRef = useRef(null);
 
-  const handleBegin = async () => {
-    if (!accepted || submitting) return;
-    setSubmitting(true);
-    try {
-      await initialize();
-      navigate("/identity");
-    } finally {
-      setSubmitting(false);
-    }
+  useEffect(() => () => {
+    clearTimeout(holdTimerRef.current);
+    clearInterval(progressTimerRef.current);
+  }, []);
+
+  const startHold = () => {
+    if (completing) return;
+    setHolding(true);
+    const start = Date.now();
+    progressTimerRef.current = setInterval(() => {
+      setHoldProgress(Math.min(100, ((Date.now() - start) / HOLD_MS) * 100));
+    }, 30);
+    holdTimerRef.current = setTimeout(async () => {
+      clearInterval(progressTimerRef.current);
+      setHoldProgress(100);
+      setCompleting(true);
+      try {
+        await initialize();
+        navigate("/identity");
+      } catch (_) {
+        setCompleting(false);
+        setHolding(false);
+        setHoldProgress(0);
+      }
+    }, HOLD_MS);
+  };
+
+  const stopHold = () => {
+    if (completing) return;
+    clearTimeout(holdTimerRef.current);
+    clearInterval(progressTimerRef.current);
+    setHolding(false);
+    setHoldProgress(0);
   };
 
   return (
-    <Shell phase="ACCORD">
-      <div style={{ marginTop: 30, marginBottom: 22 }}>
-        <div className="system-mono-small" data-testid="mandate-designation">SYSTEM DESIGNATION 88-B</div>
-        <h1 className="system-title" style={{ marginTop: 8 }} data-testid="mandate-title">TETHER.</h1>
-        <div className="system-mono-small text-crimson" style={{ marginTop: 6 }}>
-          THE TETHER COOPERATIVE
-        </div>
-      </div>
+    <div className="splash-shell" data-testid="tether-shell">
+      <div className="splash-grid" aria-hidden="true" />
 
-      <div className="mandate-line" data-testid="mandate-pulse-line" />
-
-      <div style={{ marginTop: 40 }}>
-        <p className="system-body" data-testid="mandate-inscription">
-          BY ENTERING THIS RECOURSE, YOU ACCEDE TO CONTROL. SELECTION IS FLUTTERING
-          AND HUMAN CHOICE IS PROVEN INEFFICIENT.
-        </p>
-        <p className="system-body" style={{ marginTop: 12 }}>
-          THE SYSTEM ASSIGNS. THE SYSTEM PRESERVES. THE SYSTEM ENFORCES HARMONY.
-        </p>
-        <p className="system-alert" style={{ marginTop: 18 }}>
-          ISOLATION IS INEFFICIENT. TRUE HARMONY REQUIRES STRUCTURAL SUBMISSION.
-        </p>
-      </div>
-
-      <div className="flex-grow" />
-
-      <div
-        className="mandate-checkbox"
-        onClick={() => setAccepted((v) => !v)}
-        data-testid="mandate-accord-checkbox"
-        role="checkbox"
-        aria-checked={accepted}
-      >
-        <div className="box">{accepted ? "X" : ""}</div>
-        <div style={{ fontSize: 10, lineHeight: 1.7, color: "#999", letterSpacing: 1 }}>
-          I SURRENDER MY DIAGNOSTIC PERSONAL METRICS TO THE STRUCTURAL DETERMINATION
-          OF THE SYSTEM. I ACCEPT MY ASSIGNED COUNTERWEIGHT.
-        </div>
-      </div>
-
+      {/* Info trigger */}
       <button
-        className="tether-btn"
-        style={{ marginTop: 18 }}
-        disabled={!accepted || submitting}
-        onClick={handleBegin}
-        data-testid="mandate-begin-button"
+        className="splash-info-btn"
+        onClick={() => setInfoOpen(true)}
+        data-testid="splash-info-button"
+        aria-label="View terms"
       >
-        {submitting ? "INITIALIZING…" : "[ BEGIN INTERACTION ]"}
+        <span className="splash-info-icon">i</span>
       </button>
 
-      <div className="system-mono-small text-center" style={{ marginTop: 14, fontSize: 9, color: "#2a2a2a" }}>
-        REFUSAL TERMINATES SESSION
+      {/* Brand */}
+      <div className="splash-brand">
+        <h1 className="splash-wordmark" data-testid="splash-title">TETHER</h1>
+        <div className="splash-rule" />
+        <div className="splash-subline" data-testid="splash-subline">
+          BROUGHT TO YOU BY THE TETHER COOPERATIVE
+        </div>
       </div>
-    </Shell>
+
+      {/* Hold button */}
+      <div className="splash-action">
+        <button
+          className={`hold-orb ${holding ? "is-holding" : ""} ${completing ? "is-complete" : ""}`}
+          onMouseDown={startHold}
+          onMouseUp={stopHold}
+          onMouseLeave={stopHold}
+          onTouchStart={(e) => { e.preventDefault(); startHold(); }}
+          onTouchEnd={(e) => { e.preventDefault(); stopHold(); }}
+          onTouchCancel={stopHold}
+          data-testid="splash-hold-button"
+          aria-label="Hold to begin"
+        >
+          <svg className="hold-orb-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle className="ring-track" cx="50" cy="50" r="47" />
+            <circle
+              className="ring-progress"
+              cx="50" cy="50" r="47"
+              strokeDasharray="295.31"
+              strokeDashoffset={295.31 - (295.31 * holdProgress) / 100}
+            />
+          </svg>
+          <span className="hold-orb-label" data-testid="splash-hold-label">
+            {completing ? "ENTERING" : holding ? "HOLD" : "HOLD TO BEGIN"}
+          </span>
+        </button>
+        <div className="splash-foot">
+          PRESS &amp; HOLD TO PROCEED
+        </div>
+      </div>
+
+      {/* Info sheet */}
+      {infoOpen && (
+        <div className="splash-sheet-backdrop" onClick={() => setInfoOpen(false)} data-testid="splash-info-backdrop">
+          <div className="splash-sheet" onClick={(e) => e.stopPropagation()} data-testid="splash-info-sheet">
+            <div className="splash-sheet-head">
+              <span className="splash-sheet-tag">TERMS // 88-B</span>
+              <button
+                className="splash-sheet-close"
+                onClick={() => setInfoOpen(false)}
+                data-testid="splash-info-close"
+                aria-label="Close"
+              >×</button>
+            </div>
+            <div className="splash-sheet-body">
+              <p>The Tether Cooperative provides a single, system-assigned connection at a time. Browsing, swiping, and unilateral selection are not available.</p>
+              <p>By proceeding, you consent to the structural determination of your assigned counterpart and the collection of behavioral, biometric, and locational data required to operate the service.</p>
+              <p>Compliance is monitored. Non-completion of assigned interaction windows may result in temporary suspension.</p>
+              <p className="splash-sheet-dim">v1.0 // SYSTEM DESIGNATION 88-B</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

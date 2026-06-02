@@ -15,13 +15,13 @@ export default function Identity() {
   const handleLocation = () => {
     setLocError("");
     if (!("geolocation" in navigator)) {
-      setLocError("ERROR: THE SYSTEM CANNOT LOCATE YOUR PHYSICAL FLESH. ACCESS DENIED.");
+      setLocError("LOCATION SERVICES UNAVAILABLE.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       () => { setLocGranted(true); },
       () => {
-        setLocError("ERROR: THE SYSTEM CANNOT LOCATE YOUR PHYSICAL FLESH. ACCESS DENIED.");
+        setLocError("LOCATION ACCESS DENIED.");
         setLocGranted(false);
       },
       { timeout: 8000 }
@@ -50,16 +50,15 @@ export default function Identity() {
       <div style={{ marginTop: 22 }}>
         <div className="system-mono-small">// STAGE 2 OF 5</div>
         <h1 className="system-title" style={{ marginTop: 10 }} data-testid="identity-title">
-          ABSOLUTE IDENTITY INTAKE
+          IDENTITY INTAKE
         </h1>
         <p className="system-body" style={{ marginTop: 14 }}>
-          SEPARATION FROM CIVIL RECORDS IS FORBIDDEN. ENTER VALID COGNOMENS TO
-          RESOLVE BIOMETRIC PURGE.
+          IDENTITY VERIFICATION IS REQUIRED. PROVIDE THE REQUESTED CREDENTIALS TO CONTINUE.
         </p>
       </div>
 
       <div style={{ marginTop: 26 }}>
-        <label className="system-mono-small">LEGAL DESIGNATION</label>
+        <label className="system-mono-small">FULL NAME</label>
         <input
           type="text"
           className="tether-input"
@@ -71,7 +70,7 @@ export default function Identity() {
         />
 
         <label className="system-mono-small" style={{ marginTop: 14, display: "block" }}>
-          CIVIL LEDGER INDEX
+          GOVERNMENT ID NUMBER
         </label>
         <input
           type="text"
@@ -89,7 +88,7 @@ export default function Identity() {
           onClick={handleLocation}
           data-testid="identity-location-button"
         >
-          {locGranted ? "[ ✓ LOCATION TRANSMITTED ]" : "[ TRANSMIT LOCATION TO MAINBOARD ]"}
+          {locGranted ? "[ ✓ LOCATION CONFIRMED ]" : "[ ENABLE LOCATION ]"}
         </button>
 
         {locError && (
@@ -107,10 +106,10 @@ export default function Identity() {
         onClick={handleValidate}
         data-testid="identity-validate-button"
       >
-        {scanning ? "// BIOMETRIC SCAN IN PROGRESS…" : "[ VALIDATE MORTALITY ]"}
+        {scanning ? "// VERIFYING…" : "[ VERIFY IDENTITY ]"}
       </button>
 
-      {scanning && <Overlay text="SCANNING MORTALITY VECTORS // PURGING CIVIL ANOMALIES…" variant="neutral" testId="identity-scanning-overlay" />}
+      {scanning && <Overlay text="VERIFYING IDENTITY…" variant="neutral" testId="identity-scanning-overlay" />}
     </Shell>
   );
 }
