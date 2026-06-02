@@ -50,6 +50,11 @@ export const api = {
   },
   deletePhoto: (id) => client.delete(`/photos/${id}`).then(r => r.data),
 
+  // Onboarding
+  faceVerify: () => client.post("/onboarding/face-verify").then(r => r.data),
+  gameScore: (game, score) => client.post("/onboarding/game-score", { game, score }).then(r => r.data),
+  proactive: () => client.post("/system/proactive").then(r => r.data),
+
   // Social
   socialConnect: (platform) =>
     client.post("/social/connect", { platform }).then(r => r.data),

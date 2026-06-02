@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
@@ -11,12 +12,12 @@ const SOCIALS = [
 ];
 
 export default function ProfileTab() {
-  const { user, refresh } = useAuth();
+  const { user, refresh, logout } = useAuth();
+  const navigate = useNavigate();
   const [uploading, setUploading] = useState(false);
   const [connectingPlat, setConnectingPlat] = useState("");
   const fileRef = useRef(null);
-
-  const onPickFile = () => fileRef.current?.click();
+  const [showDataSheet, setShowDataSheet] = useState(false);
 
   const onUpload = async (e) => {
     const f = e.target.files?.[0];
@@ -40,14 +41,17 @@ export default function ProfileTab() {
 
   const toggleSocial = async (plat) => {
     setConnectingPlat(plat);
-    const connected = user?.social_connections?.[plat];
     try {
-      if (connected) await api.socialDisconnect(plat);
+      if (user?.social_connections?.[plat]) await api.socialDisconnect(plat);
       else await api.socialConnect(plat);
       await refresh();
-    } finally {
-      setConnectingPlat("");
-    }
+    } finally { setConnectingPlat(""); }
+  };
+
+  const doLogout = async () => {
+    if (!window.confirm("Sign out?")) return;
+    await logout();
+    navigate("/login");
   };
 
   const photos = user?.photos || [];
@@ -56,14 +60,27 @@ export default function ProfileTab() {
   return (
     <>
       <div className="page-header">
-        <div className="page-stage">YOUR RECORD</div>
+        <div className="page-stage">{user?.name?.toUpperCase()}</div>
         <h1 className="page-title">PROFILE</h1>
-        <p className="page-lede">
-          Add photos, connect external accounts, and supply additional data. More signal yields better assignments.
-        </p>
       </div>
 
-      <div className="page-stage" style={{ marginTop: 18, marginBottom: 10 }}>PHOTOS — {photos.length}</div>
+      {/* Account summary */}
+      <div className="profile-summary">
+        <div className="profile-row">
+          <span>EMAIL</span><b>{user?.email}</b>
+        </div>
+        <div className="profile-row">
+          <span>TIER</span><b className={user?.is_apex_tier ? "text-crimson" : ""}>{user?.is_apex_tier ? "APEX" : "STANDARD"}</b>
+        </div>
+        <div className="profile-row">
+          <span>COMPLIANCE</span><b>{user?.compliance_index}%</b>
+        </div>
+      </div>
+
+      {/* Photos */}
+      <div className="dossier-section-label" style={{ marginTop: 22, marginBottom: 10 }}>
+        PHOTOS — {photos.length}
+      </div>
       <div className="photo-grid">
         {photos.map(p => (
           <div className="photo-slot" key={p.id}>
@@ -71,13 +88,14 @@ export default function ProfileTab() {
             <button className="photo-delete" onClick={() => onDelete(p.id)} data-testid={`photo-delete-${p.id}`}>×</button>
           </div>
         ))}
-        <button className="photo-add" onClick={onPickFile} disabled={uploading} data-testid="photo-add">
+        <button className="photo-add" onClick={() => fileRef.current?.click()} disabled={uploading} data-testid="photo-add">
           {uploading ? "…" : "+"}
         </button>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={onUpload} style={{ display: "none" }} data-testid="photo-input" />
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={onUpload} style={{ display: "none" }} />
       </div>
 
-      <div className="page-stage" style={{ marginTop: 28, marginBottom: 10 }}>SOCIAL SIGNALS</div>
+      {/* Socials */}
+      <div className="dossier-section-label" style={{ marginTop: 26, marginBottom: 10 }}>SOCIAL SIGNALS</div>
       <div className="social-list">
         {SOCIALS.map(s => {
           const c = connections[s.id];
@@ -108,15 +126,35 @@ export default function ProfileTab() {
         })}
       </div>
 
-      <div className="page-stage" style={{ marginTop: 28, marginBottom: 10 }}>ADDITIONAL CALIBRATION</div>
-      <button
-        className="soft-action"
-        onClick={() => window.location.assign("/calibration")}
-        data-testid="profile-extend-calibration"
-      >
-        <span className="soft-action-dot" />
-        ANSWER MORE QUESTIONS
-      </button>
+      {/* Account actions */}
+      <div className="dossier-section-label" style={{ marginTop: 26, marginBottom: 10 }}>ACCOUNT</div>
+      <div className="profile-actions">
+        <button className="soft-action" onClick={() => navigate("/calibration")} data-testid="profile-extend-cal">
+          <span className="soft-action-dot" /> ANSWER MORE QUESTIONS
+        </button>
+        <button className="soft-action" onClick={() => setShowDataSheet(true)} data-testid="profile-data-privacy">
+          <span className="soft-action-dot" /> DATA &amp; PRIVACY
+        </button>
+        <button className="apex-action" onClick={doLogout} data-testid="profile-logout">
+          SIGN OUT
+        </button>
+      </div>
+
+      {showDataSheet && (
+        <div className="splash-sheet-backdrop" onClick={() => setShowDataSheet(false)}>
+          <div className="splash-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="splash-sheet-head">
+              <span className="splash-sheet-tag">DATA &amp; PRIVACY</span>
+              <button className="splash-sheet-close" onClick={() => setShowDataSheet(false)}>×</button>
+            </div>
+            <div className="splash-sheet-body">
+              <p>The System collects behavioral, biometric, locational, and social-graph data to operate the matching service.</p>
+              <p>Aggregated, anonymized data may be shared with research partners and third parties in accordance with applicable data protection regulations.</p>
+              <p>You may request a full data export or deletion at any time by contacting <strong>privacy@tether.coop</strong>.</p>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

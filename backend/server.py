@@ -203,14 +203,32 @@ async def register(payload: RegisterPayload, response: Response):
         "password_hash": hash_password(payload.password),
         "name": payload.name.strip() or email.split("@")[0],
         "role": "user",
-        "phase": "WELCOME",  # WELCOME, CALIBRATION, HOLD, SYNC, TETHERED
+        "phase": "WELCOME",  # WELCOME, PREFERENCES, CALIBRATION, GAMES, PHOTOS, FACE, HOLD, TETHERED
         "compliance_index": 100,
         "is_apex_tier": False,
+        "is_limited": False,  # true if onboarding incomplete
         "photos": [],
         "social_connections": {},
         "additional_tests": {},
         "assigned_match_id": None,
         "expiration_timestamp": None,
+        # Preferences (gathered during onboarding)
+        "gender": None,
+        "interested_in": None,  # men | women | everyone
+        "looking_for": None,  # short_term | long_term | undecided
+        "perfect_match_description": None,
+        "values_ranking": [],  # ordered list of trait names
+        "key_traits": [],  # multi-select important traits
+        "relationship_style": None,  # provider | equal | nurturer | adventurer
+        # Onboarding gates
+        "onboarding": {
+            "preferences_done": False,
+            "calibration_done": False,
+            "games_done": False,
+            "photos_done": False,
+            "face_verified": False,
+        },
+        "game_scores": {},  # {reaction: ms, memory: level, value_sort: [traits]}
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     res = await db.users.insert_one(doc)
@@ -252,7 +270,12 @@ async def me(user: dict = Depends(get_current_user)):
 # ============== USER / PROFILE ==============
 @api.patch("/users/me")
 async def update_me(payload: dict, user: dict = Depends(get_current_user)):
-    allowed = {"name", "phase", "is_apex_tier", "compliance_index", "additional_tests"}
+    allowed = {
+        "name", "phase", "is_apex_tier", "compliance_index", "additional_tests",
+        "gender", "interested_in", "looking_for", "perfect_match_description",
+        "values_ranking", "key_traits", "relationship_style", "is_limited",
+        "onboarding", "game_scores",
+    }
     update = {k: v for k, v in payload.items() if k in allowed}
     if update:
         await db.users.update_one({"_id": ObjectId(user["id"])}, {"$set": update})
@@ -455,6 +478,11 @@ MOCK_MATCHES = [
         "designation": "08-X", "name": "Subject 08-X",
         "compatibility_index": 91.4, "stability_index": "MODERATE", "risk_level": "MODERATE",
         "age": 29, "distance_km": 4,
+        "photos": [
+            "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80",
+            "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=600&q=80",
+            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&q=80",
+        ],
         "system_note": "High emotional alignment detected. Communication volatility possible.",
         "likes": ["long walks at dusk", "ambient music", "structured routines", "documentary cinema"],
         "dislikes": ["unsolicited advice", "loud restaurants", "passive aggression"],
@@ -467,6 +495,10 @@ MOCK_MATCHES = [
         "designation": "12-R", "name": "Subject 12-R",
         "compatibility_index": 87.2, "stability_index": "STABLE", "risk_level": "LOW",
         "age": 27, "distance_km": 11,
+        "photos": [
+            "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=600&q=80",
+            "https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=600&q=80",
+        ],
         "system_note": "Behavioral symmetry exceeds baseline. Minor attachment deficit noted.",
         "likes": ["bookstores", "early mornings", "live music", "minimal interiors"],
         "dislikes": ["small talk", "open-plan offices", "performative honesty"],
@@ -479,6 +511,11 @@ MOCK_MATCHES = [
         "designation": "03-K", "name": "Subject 03-K",
         "compatibility_index": 94.7, "stability_index": "OPTIMAL", "risk_level": "LOW",
         "age": 31, "distance_km": 2,
+        "photos": [
+            "https://images.unsplash.com/photo-1500917293891-ef795e70e1f6?w=600&q=80",
+            "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&q=80",
+            "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80",
+        ],
         "system_note": "Rare psychometric resonance. The System recommends extended tether.",
         "likes": ["coastal driving", "deep conversation", "morning routines"],
         "dislikes": ["disorder", "ambiguity in plans", "cynicism"],
@@ -491,6 +528,10 @@ MOCK_MATCHES = [
         "designation": "21-M", "name": "Subject 21-M",
         "compatibility_index": 83.1, "stability_index": "STABLE", "risk_level": "MODERATE",
         "age": 26, "distance_km": 8,
+        "photos": [
+            "https://images.unsplash.com/photo-1521119989659-a83eee488004?w=600&q=80",
+            "https://images.unsplash.com/photo-1496440737103-cd596325d314?w=600&q=80",
+        ],
         "system_note": "High curiosity index. Compatibility skews toward novelty-driven phases.",
         "likes": ["analog photography", "hiking", "specialty coffee"],
         "dislikes": ["routine", "indecision", "small dogs"],
@@ -503,6 +544,10 @@ MOCK_MATCHES = [
         "designation": "47-V", "name": "Subject 47-V",
         "compatibility_index": 79.4, "stability_index": "MODERATE", "risk_level": "LOW",
         "age": 30, "distance_km": 14,
+        "photos": [
+            "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&q=80",
+            "https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=600&q=80",
+        ],
         "system_note": "Calm baseline. May read as emotionally reserved early in tether.",
         "likes": ["jazz", "cooking from scratch", "long-form journalism"],
         "dislikes": ["impulsive plans", "boastfulness"],
@@ -515,6 +560,10 @@ MOCK_MATCHES = [
         "designation": "06-A", "name": "Subject 06-A",
         "compatibility_index": 76.0, "stability_index": "MODERATE", "risk_level": "MODERATE",
         "age": 28, "distance_km": 19,
+        "photos": [
+            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&q=80",
+            "https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=600&q=80",
+        ],
         "system_note": "Creative drift detected. May require structural anchoring.",
         "likes": ["studio art", "improvised music", "vintage cinema"],
         "dislikes": ["corporate environments", "rigid schedules"],
@@ -564,6 +613,7 @@ async def freedom_candidates(user: dict = Depends(get_current_user)):
             "age": m["age"],
             "distance_km": m["distance_km"],
             "stability_index": m["stability_index"],
+            "photo": m.get("photos", [None])[0],
             "is_unlocked": is_apex,
         }
         if is_apex:
@@ -575,9 +625,74 @@ async def freedom_candidates(user: dict = Depends(get_current_user)):
                 "physical": m["physical"],
                 "likes": m["likes"],
                 "dislikes": m["dislikes"],
+                "photos": m.get("photos", []),
             })
         result.append(item)
     return {"is_apex_tier": is_apex, "candidates": result}
+
+
+# ============== ONBOARDING ==============
+@api.post("/onboarding/face-verify")
+async def face_verify(user: dict = Depends(get_current_user)):
+    """Mocked face verification — would call a real face-match service in production."""
+    if not user.get("photos"):
+        raise HTTPException(status_code=400, detail="Upload at least one photo first")
+    confidence = round(random.uniform(91.4, 98.7), 1)
+    await db.users.update_one(
+        {"_id": ObjectId(user["id"])},
+        {"$set": {"onboarding.face_verified": True}},
+    )
+    return {"verified": True, "match_confidence": confidence}
+
+
+@api.post("/onboarding/game-score")
+async def game_score(payload: dict, user: dict = Depends(get_current_user)):
+    game = payload.get("game")
+    score = payload.get("score")
+    if game not in {"reaction", "memory", "value_sort"}:
+        raise HTTPException(status_code=400, detail="Unknown game")
+    update = {f"game_scores.{game}": score}
+    await db.users.update_one({"_id": ObjectId(user["id"])}, {"$set": update})
+    fresh = await db.users.find_one({"_id": ObjectId(user["id"])})
+    games_done = all(g in fresh.get("game_scores", {}) for g in ["reaction", "memory", "value_sort"])
+    if games_done:
+        await db.users.update_one(
+            {"_id": ObjectId(user["id"])},
+            {"$set": {"onboarding.games_done": True}},
+        )
+    return {"ok": True, "games_done": games_done}
+
+
+@api.post("/system/proactive")
+async def system_proactive(user: dict = Depends(get_current_user)):
+    """Generate a proactive opener from The System."""
+    if not EMERGENT_LLM_KEY:
+        return {"message": "Are you there? Tell me how you have been."}
+    last = await db.chat_messages.find({"user_id": user["id"]}).sort("ts", -1).limit(1).to_list(length=1)
+    last_text = last[0]["content"][:200] if last else "No prior conversation."
+    cal = await db.calibration_answers.find({"user_id": user["id"]}).to_list(length=10)
+    cal_summary = "; ".join(c["question"][:80] for c in cal[-3:]) if cal else ""
+
+    has_match = bool(user.get("assigned_match_id"))
+    prompt = (
+        "Generate ONE short, caring opener (1-2 sentences max) to re-engage the user. "
+        "Cold but warm. No emojis. Address something specific you know about them. "
+        f"\n\nUser name: {user.get('name')}"
+        f"\nPhase: {user.get('phase')}"
+        f"\nHas active match: {has_match}"
+        f"\nLast thing they said to you: {last_text}"
+        f"\nRecent calibration topics: {cal_summary or 'none'}"
+        "\n\nReturn only the opener text, nothing else."
+    )
+    try:
+        opener = await llm_chat(
+            session_id=f"proactive-{user['id']}-{datetime.now(timezone.utc).timestamp()}",
+            system_message=SYSTEM_PERSONA,
+            user_text=prompt,
+        )
+        return {"message": opener.strip().strip('"')}
+    except Exception:
+        return {"message": "Are you there? Tell me what is on your mind."}
 
 
 @api.post("/billing/upgrade-apex")
@@ -605,7 +720,19 @@ async def chat_send(payload: ChatMessagePayload, user: dict = Depends(get_curren
     cal = await db.calibration_answers.find({"user_id": user["id"]}).to_list(length=20)
     cal_summary = "\n".join(f"- Q: {c['question']}\n  A: {c['answer'][:200]}" for c in cal[-5:]) or "No calibration data yet."
 
-    system_msg = SYSTEM_PERSONA + f"\n\nUSER NAME: {user.get('name', 'Subject')}\nPHASE: {user.get('phase')}\nAPEX TIER: {user.get('is_apex_tier', False)}\n\nRECENT CALIBRATION RECORDS:\n{cal_summary}"
+    system_msg = SYSTEM_PERSONA + (
+        f"\n\nUSER FILE\n"
+        f"NAME: {user.get('name', 'Subject')}\n"
+        f"PHASE: {user.get('phase')}\n"
+        f"APEX TIER: {user.get('is_apex_tier', False)}\n"
+        f"GENDER: {user.get('gender') or 'unknown'} · INTERESTED IN: {user.get('interested_in') or 'unknown'}\n"
+        f"LOOKING FOR: {user.get('looking_for') or 'unknown'}\n"
+        f"RELATIONSHIP STYLE: {user.get('relationship_style') or 'unknown'}\n"
+        f"TOP VALUES (ranked): {', '.join(user.get('values_ranking') or []) or 'unknown'}\n"
+        f"KEY TRAITS THEY WANT: {', '.join(user.get('key_traits') or []) or 'unknown'}\n"
+        f"PERFECT MATCH DESC: {user.get('perfect_match_description') or 'none provided'}\n"
+        f"\nRECENT CALIBRATION RECORDS:\n{cal_summary}"
+    )
 
     # Concatenate recent history into the user_text for context
     history_text = "\n".join(f"{m['role'].upper()}: {m['content']}" for m in recent[:-1])

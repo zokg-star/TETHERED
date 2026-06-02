@@ -16,9 +16,9 @@ export default function Welcome() {
 
   const proceed = async () => {
     requestLocation();
-    try { await api.updateMe({ phase: "CALIBRATION" }); } catch {}
+    try { await api.updateMe({ phase: "PREFERENCES" }); } catch {}
     await refresh();
-    navigate("/calibration");
+    navigate("/preferences");
   };
 
   return (

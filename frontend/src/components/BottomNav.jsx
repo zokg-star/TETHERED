@@ -1,12 +1,12 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 
+// Order: MATCH | APEX | SYSTEM | PROFILE (right-most is PROFILE)
 const TABS = [
   { to: "/app/match", label: "MATCH", testid: "tab-match" },
-  { to: "/app/messages", label: "DOSSIER", testid: "tab-messages" },
-  { to: "/app/freedom", label: "FREEDOM", testid: "tab-freedom" },
-  { to: "/app/profile", label: "PROFILE", testid: "tab-profile" },
+  { to: "/app/apex", label: "APEX", testid: "tab-apex" },
   { to: "/app/system", label: "SYSTEM", testid: "tab-system" },
+  { to: "/app/profile", label: "PROFILE", testid: "tab-profile" },
 ];
 
 export default function BottomNav() {

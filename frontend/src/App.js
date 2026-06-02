@@ -7,15 +7,17 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import Mandate from "@/pages/Mandate";
 import Auth from "@/pages/Auth";
 import Welcome from "@/pages/Welcome";
+import Preferences from "@/pages/Preferences";
 import Calibration from "@/pages/Calibration";
+import Games from "@/pages/Games";
+import PhotoStep from "@/pages/PhotoStep";
+import FaceScan from "@/pages/FaceScan";
 import Hold from "@/pages/Hold";
 import AppLayout from "@/pages/AppLayout";
 import MatchTab from "@/pages/tabs/MatchTab";
-import MessagesTab from "@/pages/tabs/MessagesTab";
-import FreedomTab from "@/pages/tabs/FreedomTab";
+import ApexTab from "@/pages/tabs/ApexTab";
 import ProfileTab from "@/pages/tabs/ProfileTab";
 import SystemTab from "@/pages/tabs/SystemTab";
-import SettingsTab from "@/pages/tabs/SettingsTab";
 
 const Loader = () => (
   <div style={{ background: "#000", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -37,14 +39,17 @@ const RedirectIfAuthed = ({ children }) => {
   return children;
 };
 
-// Routes user to the right place based on their phase
 const RouteByPhase = () => {
   const { user, loading } = useAuth();
   if (loading) return <Loader />;
   if (!user) return <Navigate to="/login" replace />;
   const p = user.phase;
   if (p === "WELCOME") return <Navigate to="/welcome" replace />;
+  if (p === "PREFERENCES") return <Navigate to="/preferences" replace />;
   if (p === "CALIBRATION") return <Navigate to="/calibration" replace />;
+  if (p === "GAMES") return <Navigate to="/games" replace />;
+  if (p === "PHOTOS") return <Navigate to="/photos" replace />;
+  if (p === "FACE") return <Navigate to="/face-scan" replace />;
   if (p === "HOLD") return <Navigate to="/hold" replace />;
   return <Navigate to="/app/match" replace />;
 };
@@ -72,17 +77,19 @@ const AnimatedRoutes = () => {
 
         <Route path="/route" element={<RouteByPhase />} />
         <Route path="/welcome" element={<RequireAuth><Faded><Welcome /></Faded></RequireAuth>} />
+        <Route path="/preferences" element={<RequireAuth><Faded><Preferences /></Faded></RequireAuth>} />
         <Route path="/calibration" element={<RequireAuth><Faded><Calibration /></Faded></RequireAuth>} />
+        <Route path="/games" element={<RequireAuth><Faded><Games /></Faded></RequireAuth>} />
+        <Route path="/photos" element={<RequireAuth><Faded><PhotoStep /></Faded></RequireAuth>} />
+        <Route path="/face-scan" element={<RequireAuth><Faded><FaceScan /></Faded></RequireAuth>} />
         <Route path="/hold" element={<RequireAuth><Faded><Hold /></Faded></RequireAuth>} />
 
         <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route index element={<Navigate to="/app/match" replace />} />
           <Route path="match" element={<MatchTab />} />
-          <Route path="messages" element={<MessagesTab />} />
-          <Route path="freedom" element={<FreedomTab />} />
-          <Route path="profile" element={<ProfileTab />} />
+          <Route path="apex" element={<ApexTab />} />
           <Route path="system" element={<SystemTab />} />
-          <Route path="settings" element={<SettingsTab />} />
+          <Route path="profile" element={<ProfileTab />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

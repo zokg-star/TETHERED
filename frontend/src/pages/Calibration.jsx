@@ -93,9 +93,9 @@ export default function Calibration() {
 
   const finalize = async () => {
     setFinalizing(true);
-    try { await api.updateMe({ phase: "HOLD" }); } catch {}
+    try { await api.updateMe({ phase: "GAMES", onboarding: { calibration_done: true } }); } catch {}
     await refresh();
-    setTimeout(() => navigate("/hold"), 1200);
+    setTimeout(() => navigate("/games"), 1200);
   };
 
   const canFinish = answeredCount >= MIN_QUESTIONS;

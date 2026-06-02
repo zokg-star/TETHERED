@@ -1,0 +1,36 @@
+{
+  "summary": "Tested Tether v3 backend (11 new + 15 v2 regression tests = 26/26 PASS) and frontend onboarding + 4-tab in-app shell. All new backend endpoints work correctly: PATCH /users/me persists v3 fields, /onboarding/face-verify (400 w/o photo, 200 w/ photo, 91-98% confidence, sets face_verified=true), /onboarding/game-score (stores per-game, flips games_done when all 3 present), /system/proactive returns LLM message, /match/current returns photos[], freedom apex/non-apex shapes correct, chat persona includes v3 fields. UI: preferences 6-step flow + calibration + games + photos + face-scan + hold reach /app/match. Bottom nav order correct (MATCH|APEX|SYSTEM|PROFILE), match tab has carousel + 3 apex preview teases, system chat is modern pill UI with suggestion chips + CLEAR, profile has logout + data-privacy, no settings link in topbar.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Shell.jsx (onboarding top bar)", "issue": "Compliance pulse on onboarding pages (Welcome, Preferences, Calibration, Games, Photos, FaceScan, Hold) renders as <span class='compliance-pulse compliance-pulse-healthy' aria-hidden='true'> WITHOUT data-testid='compliance-pulse'. Only AppLayout (the in-app /app/* shell) uses the CompliancePulse component that includes the testid. Requirement says the testid should be present on EVERY page including all onboarding pages. Visually the dot is shown, but the testid hook is missing — breaks the spec and automated tests.", "selector": "[data-testid='compliance-pulse']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_tether_v3_api.py",
+    "/app/backend/tests/test_tether_v2_api.py",
+    "/app/test_reports/pytest/pytest_v3_results.xml"
+  ],
+  "action_items": [
+    "Refactor Shell.jsx to render <CompliancePulse /> component (which sets data-testid='compliance-pulse') instead of a bare <span>, so the testid is present on all onboarding pages — matches requirement: 'CompliancePulse component (data-testid=compliance-pulse) should be visible on EVERY page in the top bar including all onboarding pages'."
+  ],
+  "critical_code_review_comments": [
+    "Shell.jsx line 9 hardcodes the compliance pulse as a bare span instead of using the CompliancePulse component, duplicating logic and breaking the testid contract.",
+    "/app/backend/server.py is 802 lines — exceeds the 700-line guideline. Consider splitting into routers (auth, onboarding, calibration, match, freedom, chat, photos, billing, social).",
+    "Onboarding gate logic (when to push user to /preferences vs /calibration vs /games etc) lives in RouteByPhase — verify it correctly reads onboarding.{preferences_done, calibration_done, games_done, photos_done, face_verified} so a user who lands mid-flow resumes at the right step.",
+    "Reaction game runs 3 trials (TAP TO START repeats), but no data-testid surfaces the trial number — make tests deterministic by adding data-testid='reaction-trial-n'.",
+    "Match photo and freedom photo URLs are hardcoded Unsplash links in server.py MOCK_MATCHES — acceptable for v3 mock scope, but should be documented as MOCKED."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_tether_v3_api.py (created)"
+  ],
+  "success_rate": {"backend": "100% (26/26)", "frontend": "95% (1 minor testid gap on onboarding pages)"},
+  "test_credentials": "Onboarding-complete UI user: v3ui_8ab2cb2d@tether.test / Subject2026! (match assigned via backend bypass). Admin: admin@tether.system / TetherAdmin!2026.",
+  "seed_data_creation": "Created multiple ephemeral v3test_* and v3e2e_* users via /api/auth/register during pytest. No cleanup needed (test-prefixed).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 26 backend tests pass against the public REACT_APP_BACKEND_URL. Frontend onboarding (preferences→calibration→games→photos→face-scan→hold→match) works end-to-end but is slow (~60s for calibration LLM, 3 trials in reaction, 9s face-scan, 14s hold) — for fast UI testing of /app tabs, register a user via backend and POST /api/match/assign to skip onboarding then login via UI. The ONLY frontend issue is the missing data-testid='compliance-pulse' on Shell.jsx (used by all onboarding pages); the visual red dot is rendered as a styled span without the testid. /app/* AppLayout correctly uses the CompliancePulse component.",
+  "rca of the issue": "Shell.jsx renders compliance pulse directly as <span className='compliance-pulse compliance-pulse-healthy' aria-hidden='true' /> at line 9 instead of importing and using <CompliancePulse /> from /app/frontend/src/components/CompliancePulse.jsx (which sets data-testid='compliance-pulse'). Fix: replace the span with <CompliancePulse /> import + tag. Reproduction: open any onboarding page (e.g., /welcome) and run document.querySelector('[data-testid=compliance-pulse]') in console — returns null. On /app/match the same query returns the element."
+}
